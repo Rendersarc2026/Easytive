@@ -38,7 +38,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 
 ## Repository Map
 
-- `src/proxy.ts` — Next.js 16 request proxy (replaces `middleware.ts`): returns `403` to social link-preview bots (`PREVIEW_BOT`), checks `/admin/*` session cookie shape, and sets `Cache-Control: private, no-store` + `X-Robots-Tag: noindex, nofollow`.
+- `src/proxy.ts` — Next.js 16 request proxy (replaces `middleware.ts`): checks `/admin/*` session cookie shape, and sets `Cache-Control: private, no-store` + `X-Robots-Tag: noindex, nofollow`.
 - `src/app/` — Public routes (`/`, `/about`, `/journal`, `/journal/[slug]`, `/robots.ts`, `/sitemap.ts`, `/not-found.tsx`), `/media/[...key]/route.ts`, `/api/cron/db-ping/route.ts`, and `/admin/*`.
 - `src/components/` — Shared UI (`Header.tsx`, `Logo.tsx`, `Emphasis.tsx`, `InfiniteMore.tsx`, `PageLoader.tsx`, `WhatsAppButton.tsx`, `sections/*`).
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).

@@ -25,7 +25,7 @@ export function Footer() {
             </ul>
           </div>
           <div className="fnews" id="letter">
-            <h4>The Easy Letter</h4>
+            <h2>The Easy Letter</h2>
             <p>One short email a fortnight on bladder health, hydration and habits.</p>
             <form
               onSubmit={(e) => {

@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps<"/journal/[slug]">)
       section: a.tag || undefined,
       ...(images && { images }),
     },
-    twitter: { card: images ? "summary_large_image" : "summary", title: a.title, description, ...(images && { images }) },
+    twitter: { card: images ? "summary_large_image" : "summary", site: "@easytivehealth", title: a.title, description, ...(images && { images }) },
   };
 }
 
@@ -85,7 +85,8 @@ function articleJsonLd(a: PublishedPost) {
     dateModified: a.updatedAt,
     author,
     articleSection: a.tag || undefined,
-    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: absoluteUrl("/easytive-logo.png") },
+    inLanguage: "en",
+    publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL, logo: absoluteUrl("/easytive-logo.png") },
   };
   const breadcrumb = {
     "@type": "BreadcrumbList",

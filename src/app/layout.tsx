@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./site.css";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
+import { SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 
 const playfair = Playfair_Display({
@@ -16,7 +16,7 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${SITE_NAME} · Everyday bladder and urinary tract comfort`, template: `%s · ${SITE_NAME}` },
-  description: SITE_DESCRIPTION,
+  description: SITE_META_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: siteOpenGraph,
   twitter: { card: "summary", site: "@easytivehealth" },

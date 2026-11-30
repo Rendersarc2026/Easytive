@@ -59,7 +59,10 @@ const nextConfig: NextConfig = {
   },
   // The blog was renamed to the journal; keep old links and search results working.
   async redirects() {
-    return [{ source: "/blog/:path*", destination: "/journal/:path*", permanent: true }];
+    return [
+      { source: "/blog", destination: "/journal", permanent: true },
+      { source: "/blog/:path+", destination: "/journal/:path+", permanent: true },
+    ];
   },
   async headers() {
     return [

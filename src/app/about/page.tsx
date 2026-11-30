@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
   openGraph: { ...siteOpenGraph, url: "/about" },
   description:
-    "Easytive is a science-led health brand committed to expanding the possibilities of everyday life, bringing together global health research and the expertise of doctors and scientists.",
+    "Easytive is a science-led health brand bringing together global health research and the expertise of doctors and scientists.",
 };
 
 // "Meet the minds behind the science" team section — hidden for now.
