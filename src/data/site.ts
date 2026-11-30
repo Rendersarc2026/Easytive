@@ -25,7 +25,7 @@ export const whatsapp = {
 // `line` is the headline burned into the video, given to screen readers and search.
 
 export const heroVideo = {
-  line: "Life should not be limited.",
+  line: "Easytive",
   desktop: {
     src: "/media/uploads/2026/09335fcd-bd75-41a4-8d99-de9b6664d554.mp4",
     poster: "/media/uploads/2026/b9f2d2da-1939-4799-813a-59dec2678cc6.jpg",
@@ -43,10 +43,27 @@ export const HERO_MOBILE_QUERY = "(max-width: 760px), (orientation: portrait)";
 // PLACEHOLDER: names, roles and photos. Silhouettes until real headshots arrive.
 
 export const doctors = [
-  { name: "Dr. Ananya Rao", role: "Urology", reviews: "every formula and dose, and the claims on every pack." },
-  { name: "Dr. Kabir Mehta", role: "Internal medicine", reviews: "interactions with common medicines and who should check with a doctor first." },
-  { name: "Dr. Meera Nair", role: "Women's health", reviews: "Pro-Flora, Comfort and all advice for pregnancy and menopause." },
-  { name: "Dr. Arjun Iyer", role: "Formulation", reviews: "ingredient sourcing, botanicals and every batch report." },
+  {
+    name: "Dr. Ananya Rao",
+    role: "Urology",
+    reviews: "every formula and dose, and the claims on every pack.",
+  },
+  {
+    name: "Dr. Kabir Mehta",
+    role: "Internal medicine",
+    reviews:
+      "interactions with common medicines and who should check with a doctor first.",
+  },
+  {
+    name: "Dr. Meera Nair",
+    role: "Women's health",
+    reviews: "Pro-Flora, Comfort and all advice for pregnancy and menopause.",
+  },
+  {
+    name: "Dr. Arjun Iyer",
+    role: "Formulation",
+    reviews: "ingredient sourcing, botanicals and every batch report.",
+  },
 ];
 
 // ---- About page ---------------------------------------------------------------
@@ -98,15 +115,30 @@ export const aboutCopy: AboutCopy = {
     },
   ],
   teamHeading: "Meet the minds behind the *science*.",
-  teamSub: "Doctors and scientists guide our approach to health, shape our formulations and bring scientific knowledge into everyday care.",
+  teamSub:
+    "Doctors and scientists guide our approach to health, shape our formulations and bring scientific knowledge into everyday care.",
 };
 
 // ---- Social profiles (footer icons, components/sections/Footer.tsx; Organization `sameAs` on the home page) ----
 export const socials = [
   { name: "Instagram", href: "https://www.instagram.com/easytiveofficial/" },
-  { name: "Facebook", href: "https://www.facebook.com/people/EasytiveOfficial/61596274130972/" },
+  {
+    name: "Facebook",
+    href: "https://www.facebook.com/people/EasytiveOfficial/61596274130972/",
+  },
   { name: "X", href: "https://x.com/easytivehealth" },
   { name: "LinkedIn", href: "https://www.linkedin.com/company/easytive" },
 ] as const;
 
 export type SocialName = (typeof socials)[number]["name"];
+
+// ---- Legal pages (/privacy, /terms) --------------------------------------------
+// PLACEHOLDER: fill in the bracketed values before these pages go live.
+export const legal = {
+  company: "[Registered company name]",
+  address: "[Registered office address], Kochi, Kerala, India",
+  email: "[contact email]",
+  grievanceOfficer: "[Grievance Officer name]",
+  jurisdiction: "Kochi, Kerala",
+  updated: "30 November 2026",
+};
