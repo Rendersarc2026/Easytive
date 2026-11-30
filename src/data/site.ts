@@ -137,7 +137,7 @@ export type SocialName = (typeof socials)[number]["name"];
 export const legal = {
   company: "[Registered company name]",
   address: "[Registered office address], Kochi, Kerala, India",
-  email: "[contact email]",
+  email: "info@easytive.com",
   grievanceOfficer: "[Grievance Officer name]",
   jurisdiction: "Kochi, Kerala",
   updated: "30 November 2026",
