@@ -22,7 +22,7 @@ export const whatsapp = {
 // 1280×720 for wide screens, 1080×1344 for phones and portrait screens (the wide
 // cut would crop its headline there). Muted, ~8s, looped.
 // `poster` is each video's first frame, shown until it starts playing.
-// `line` names the hero for screen readers; the page's h1 is `homeHeading`, under the video.
+// `line` is the home page's h1, given to screen readers and search (not shown).
 
 export const heroVideo = {
   line: "Easytive",
@@ -37,9 +37,6 @@ export const heroVideo = {
 };
 
 /** Screens that get the 4:5 cut. Phones (≤760px) also get a 4:5 hero frame in site.css. */
-/** The home page's h1 (sections/HomeIntro.tsx). */
-export const homeHeading = "Everyday bladder and urinary tract comfort.";
-
 export const HERO_MOBILE_QUERY = "(max-width: 760px), (orientation: portrait)";
 /** Every screen HERO_MOBILE_QUERY doesn't match. */
 export const HERO_DESKTOP_QUERY = "(min-width: 760.02px) and (orientation: landscape)";

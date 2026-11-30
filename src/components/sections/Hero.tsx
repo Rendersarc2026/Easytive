@@ -71,9 +71,9 @@ export function Hero() {
       </video>
 
       <div className="hero-copy">
-        <p id="hero-title" className="sr">
+        <h1 id="hero-title" className="sr">
           {heroVideo.line}
-        </p>
+        </h1>
         <div className="ctas">
           <a className="btn btn-light" href="#letter">
             Get launch updates <Arrow />

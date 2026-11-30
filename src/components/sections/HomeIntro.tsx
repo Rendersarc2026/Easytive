@@ -3,10 +3,9 @@ import { PostCard } from "@/app/journal/post-card";
 import { linkBrand } from "@/components/HomeLink";
 import { Arrow } from "@/components/icons";
 import { getPublicPage } from "@/data/blog";
-import { homeHeading } from "@/data/site";
 import { getSiteData } from "@/data/store";
 
-// Under the home hero: what Easytive is (the page's h1 and the About intro)
+// Under the home hero: what Easytive is (the About intro)
 // and the three latest articles. Gives search engines text and links that the
 // hero video can't.
 export async function HomeIntro() {
@@ -16,7 +15,6 @@ export async function HomeIntro() {
       <section className="about-intro home-intro">
         <div className="wrap">
           <span className="label">{linkBrand(about.eyebrow)}</span>
-          <h1>{homeHeading}</h1>
           <p>{linkBrand(about.intro)}</p>
           <a className="link" href="/about">
             About Us <Arrow />
