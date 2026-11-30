@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HomeLink, LegalContact, LegalPage } from "@/components/LegalPage";
+import { HomeLink, linkBrand } from "@/components/HomeLink";
+import { LegalContact, LegalPage } from "@/components/LegalPage";
 import { legal } from "@/data/site";
 import { siteOpenGraph } from "@/lib/site";
 
@@ -17,13 +18,13 @@ export default function TermsPage() {
   return (
     <LegalPage title="Terms and conditions">
       <p>
-        These terms apply to your use of <HomeLink /> (easytive.com), operated by {legal.company} (&quot;Easytive&quot;, &quot;we&quot;,
+        These terms apply to your use of <HomeLink /> (<HomeLink>easytive.com</HomeLink>), operated by {linkBrand(legal.company)} (&quot;<HomeLink />&quot;, &quot;we&quot;,
         &quot;us&quot;). By using the site, you agree to them. If you do not agree, please do not use the site.
       </p>
 
       <h2>1. About this website</h2>
       <p>
-        Easytive is preparing to launch. The site currently shares information about our brand and articles on urinary
+        <HomeLink /> is preparing to launch. The site currently shares information about our brand and articles on urinary
         health. Products are not sold through the site yet. When they are, separate terms of sale, shipping and refunds will
         apply to orders.
       </p>
@@ -38,14 +39,14 @@ export default function TermsPage() {
 
       <h2>3. Our products</h2>
       <p>
-        Easytive products are dietary supplements. They are not intended to diagnose, treat, cure or prevent any disease.
+        <HomeLink /> products are dietary supplements. They are not intended to diagnose, treat, cure or prevent any disease.
         Statements about them have not been evaluated by any regulatory authority, and results vary from person to person.
         Consult your doctor before use if you are pregnant, nursing, on medication or have a medical condition.
       </p>
 
       <h2>4. Intellectual property</h2>
       <p>
-        The Easytive name and logo, and all text, images, videos and design on this site, belong to Easytive or its licensors.
+        The <HomeLink /> name and logo, and all text, images, videos and design on this site, belong to <HomeLink /> or its licensors.
         You may view and share pages for personal, non-commercial use. You may not copy, republish or use our content or brand
         for any other purpose without our written permission.
       </p>
@@ -56,7 +57,7 @@ export default function TermsPage() {
         <li>use the site for anything unlawful or misleading;</li>
         <li>try to gain unauthorised access to the site, its admin area or our systems;</li>
         <li>interfere with the site&apos;s operation, for example with automated scraping or excessive requests;</li>
-        <li>copy our content to present it as your own or as coming from Easytive.</li>
+        <li>copy our content to present it as your own or as coming from <HomeLink />.</li>
       </ul>
 
       <h2>6. Other websites and services</h2>
@@ -73,7 +74,7 @@ export default function TermsPage() {
 
       <h2>8. Limitation of liability</h2>
       <p>
-        To the extent permitted by law, Easytive is not liable for any loss or damage arising from your use of the site or
+        To the extent permitted by law, <HomeLink /> is not liable for any loss or damage arising from your use of the site or
         your reliance on its content. Nothing in these terms limits any rights you have under Indian consumer protection law.
       </p>
 

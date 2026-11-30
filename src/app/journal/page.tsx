@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
+import { HomeLink } from "@/components/HomeLink";
 import { Footer } from "@/components/sections/Footer";
 import { InfiniteMore } from "@/components/InfiniteMore";
 import { getPublicPage, PAGE_SIZE } from "@/data/blog";
@@ -31,7 +32,7 @@ export default async function BlogPage() {
               </h1>
               <div className="r">
                 <p>
-                  Everyday urinary health insights from the Easytive Advisory Board, exploring habits, ingredients and
+                  Everyday urinary health insights from the <HomeLink /> Advisory Board, exploring habits, ingredients and
                   movement.
                 </p>
               </div>

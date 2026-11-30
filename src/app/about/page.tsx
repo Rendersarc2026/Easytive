@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Emphasis } from "@/components/Emphasis";
+import { linkBrand } from "@/components/HomeLink";
 import { Header } from "@/components/Header";
 import { Board } from "@/components/sections/Board";
 import { Footer } from "@/components/sections/Footer";
@@ -28,20 +29,20 @@ export default async function AboutPage() {
       <main className="about">
         <section className="about-intro">
           <div className="wrap">
-            <span className="label">{about.eyebrow}</span>
+            <span className="label">{linkBrand(about.eyebrow)}</span>
             <h1>
               <Emphasis text={about.heading} />
             </h1>
-            <p>{about.intro}</p>
+            <p>{linkBrand(about.intro)}</p>
           </div>
         </section>
 
         <section className="note" aria-label="Our story">
           <div className="wrap">
-            <p className="l">{about.statement}</p>
+            <p className="l">{linkBrand(about.statement)}</p>
             <div className="r">
               {about.story.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>{linkBrand(p)}</p>
               ))}
             </div>
           </div>
@@ -58,9 +59,9 @@ export default async function AboutPage() {
               <div className="posts">
                 {about.principles.map((p, i) => (
                   <article className="post" key={i}>
-                    <span className="label">{p.label}</span>
-                    <h3>{p.title}</h3>
-                    <p>{p.body}</p>
+                    <span className="label">{linkBrand(p.label)}</span>
+                    <h3>{linkBrand(p.title)}</h3>
+                    <p>{linkBrand(p.body)}</p>
                   </article>
                 ))}
               </div>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { socials } from "@/data/site";
+import { HomeLink } from "@/components/HomeLink";
 import { SocialIcon } from "@/components/icons";
 
 export function Footer() {
@@ -48,14 +49,14 @@ export function Footer() {
         </div>
         <div className="fine">
           <p>
-            These statements have not been evaluated by any regulatory authority. Easytive products are dietary supplements and are
+            These statements have not been evaluated by any regulatory authority. <HomeLink /> products are dietary supplements and are
             not intended to diagnose, treat, cure or prevent any disease. Consult your doctor before use if you are pregnant, nursing
             or on medication.
           </p>
           <div className="flegal">
             <Link href="/privacy">Privacy policy</Link>
             <Link href="/terms">Terms and conditions</Link>
-            <span>© 2026 Easytive</span>
+            <span>© 2026 <HomeLink /></span>
           </div>
         </div>
       </div>

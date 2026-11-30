@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { DoctorCard } from "@/data/store";
+import { linkBrand } from "../HomeLink";
 import { Arrow, Silhouette } from "../icons";
 import { LogoIcon } from "../Logo";
 
@@ -20,7 +21,7 @@ export function Board({ doctors, title, sub, link }: Props) {
         <div className="shead">
           <div>
             <h2>{title}</h2>
-            <p className="sub">{sub}</p>
+            <p className="sub">{linkBrand(sub)}</p>
           </div>
           <Link className="link" href={link.href}>
             {link.label} <Arrow />
@@ -40,7 +41,7 @@ export function Board({ doctors, title, sub, link }: Props) {
                 )}
                 <LogoIcon className="mark" />
                 <p className="reviews">
-                  <b>Reviews:</b> {d.reviews}
+                  <b>Reviews:</b> {linkBrand(d.reviews)}
                 </p>
               </div>
               <h3>{d.name}</h3>

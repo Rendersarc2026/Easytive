@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Header } from "@/components/Header";
+import { HomeLink, linkBrand } from "@/components/HomeLink";
 import { Footer } from "@/components/sections/Footer";
 import { legal } from "@/data/site";
 
@@ -21,21 +22,15 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   );
 }
 
-/** "Easytive" linked to the home page. A plain <a> by request, so it loads the page in full. */
-export function HomeLink() {
-  // eslint-disable-next-line @next/next/no-html-link-for-pages
-  return <a href="/">Easytive</a>;
-}
-
 /** Contact block both pages end with. */
 export function LegalContact() {
   return (
     <p>
       <HomeLink />
       <br />
-      {legal.company}
+      {linkBrand(legal.company)}
       <br />
-      {legal.address}
+      {linkBrand(legal.address)}
       <br />
       Email: <a href={`mailto:${legal.email}`}>{legal.email}</a>
     </p>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HomeLink, LegalContact, LegalPage } from "@/components/LegalPage";
+import { HomeLink, linkBrand } from "@/components/HomeLink";
+import { LegalContact, LegalPage } from "@/components/LegalPage";
 import { legal } from "@/data/site";
 import { siteOpenGraph } from "@/lib/site";
 
@@ -17,14 +18,14 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        This policy explains what personal data <HomeLink /> collects when you use easytive.com, why we collect it and the choices
+        This policy explains what personal data <HomeLink /> collects when you use <HomeLink>easytive.com</HomeLink>, why we collect it and the choices
         you have. It is written to comply with India&apos;s Digital Personal Data Protection Act, 2023 and the Information
         Technology Act, 2000 and its rules.
       </p>
 
       <h2>1. Who we are</h2>
       <p>
-        easytive.com is operated by {legal.company} (&quot;Easytive&quot;, &quot;we&quot;, &quot;us&quot;), {legal.address}. We
+        <HomeLink>easytive.com</HomeLink> is operated by {linkBrand(legal.company)} (&quot;<HomeLink />&quot;, &quot;we&quot;, &quot;us&quot;), {legal.address}. We
         are the data fiduciary for the personal data described here.
       </p>
 
@@ -51,7 +52,7 @@ export default function PrivacyPage() {
       <h2>3. Health information</h2>
       <p>
         The website does not ask for health information. If you choose to share details about your health with us on WhatsApp,
-        we use them only to reply to you. Easytive does not provide medical advice. Please speak to your doctor about any
+        we use them only to reply to you. <HomeLink /> does not provide medical advice. Please speak to your doctor about any
         medical concern.
       </p>
 

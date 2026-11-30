@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
+import { linkBrand } from "@/components/HomeLink";
 import { Header } from "@/components/Header";
 import { Arrow } from "@/components/icons";
 import { PageLoader } from "@/components/PageLoader";
@@ -118,13 +119,13 @@ export default function ArticlePage({ params }: PageProps<"/journal/[slug]">) {
 // Same grid as the article, minus the content: holds the layout while it loads.
 // Keeps hyphenated words ("D-Mannose") on one line in the big title.
 function keepHyphens(text: string) {
-  return text.split(/(\S*\w-\w\S*)/).map((part, i) => (i % 2 ? <span className="nowrap" key={i}>{part}</span> : part));
+  return text.split(/(\S*\w-\w\S*)/).map((part, i) => (i % 2 ? <span className="nowrap" key={i}>{part}</span> : <Fragment key={i}>{linkBrand(part)}</Fragment>));
 }
 
 // *word* in the post body renders bold (the admin types it in plain text);
 // a paragraph that is all *...* becomes a heading.
 function withBold(text: string) {
-  return text.split(/\*([^*\n]+)\*/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+  return text.split(/\*([^*\n]+)\*/).map((part, i) => (i % 2 ? <strong key={i}>{linkBrand(part)}</strong> : <Fragment key={i}>{linkBrand(part)}</Fragment>));
 }
 
 async function Article({ params }: { params: PageProps<"/journal/[slug]">["params"] }) {
@@ -143,15 +144,15 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(articleJsonLd(a))} />
       <div className="art-l">
         <header className="art-head">
-          {a.tag && <span className="label">{a.tag}</span>}
+          {a.tag && <span className="label">{linkBrand(a.tag)}</span>}
           <h1>
             {keepHyphens(lead)}
             <em>{keepHyphens(last)}</em>
           </h1>
           {(a.subtitle || a.subtitleNote) && (
             <p className="art-sub">
-              {a.subtitle && <span>{a.subtitle}</span>}
-              {a.subtitleNote && <span className="note">{a.subtitleNote}</span>}
+              {a.subtitle && <span>{linkBrand(a.subtitle)}</span>}
+              {a.subtitleNote && <span className="note">{linkBrand(a.subtitleNote)}</span>}
             </p>
           )}
         </header>
@@ -170,20 +171,20 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
             </g>
           </svg>
           <div>
-            <b>{a.author}</b>
-            {a.authorQualifications && <span>{a.authorQualifications}</span>}
-            {a.authorRegistration && <span>{a.authorRegistration}</span>}
+            <b>{linkBrand(a.author)}</b>
+            {a.authorQualifications && <span>{linkBrand(a.authorQualifications)}</span>}
+            {a.authorRegistration && <span>{linkBrand(a.authorRegistration)}</span>}
           </div>
         </div>
         <div className="art-body">
           {body.map((p, i) => {
             // A paragraph that is only *text* is a section heading.
             const heading = /^\*([^*\n]+)\*$/.exec(p);
-            return heading ? <h2 key={i}>{heading[1]}</h2> : <p key={i}>{withBold(p)}</p>;
+            return heading ? <h2 key={i}>{linkBrand(heading[1])}</h2> : <p key={i}>{withBold(p)}</p>;
           })}
         </div>
         <hr className="art-rule" />
-        {reviewNote && <p className="art-review">{reviewNote}</p>}
+        {reviewNote && <p className="art-review">{linkBrand(reviewNote)}</p>}
         <Link className="link art-back" href="/journal">
           All articles <Arrow />
         </Link>
