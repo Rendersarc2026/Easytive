@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeLink, linkBrand } from "@/components/HomeLink";
 import { LegalContact, LegalPage } from "@/components/LegalPage";
-import { legal } from "@/data/site";
+import { legal, legalComplete } from "@/data/site";
 import { siteOpenGraph } from "@/lib/site";
 
 // Written for the pre-launch site: no analytics, no tracking cookies, newsletter
@@ -10,8 +10,10 @@ import { siteOpenGraph } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Privacy policy",
   alternates: { canonical: "/privacy" },
+  // Kept out of search results while it still has placeholders (data/site.ts).
+  robots: legalComplete ? undefined : { index: false, follow: true },
   openGraph: { ...siteOpenGraph, url: "/privacy" },
-  description: "How Easytive collects, uses and protects personal data on easytive.com.",
+  description: "How Easytive collects, uses and protects personal data on easytive.com, who we share it with, and your rights under Indian law.",
 };
 
 export default function PrivacyPage() {

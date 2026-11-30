@@ -12,10 +12,10 @@ import { PostCard } from "./post-card";
 // Posts come from easytive.blog_posts (data/blog); covers from the bucket.
 // The first 9 render here; the rest load 9 at a time as the reader scrolls.
 export const metadata: Metadata = {
-  title: "The Easy Journal",
+  title: "The Easy Journal: bladder and urinary health",
   alternates: { canonical: "/journal" },
   openGraph: { ...siteOpenGraph, url: "/journal" },
-  description: "Notes on everyday urinary health from the Easytive team and advisory board.",
+  description: "Everyday urinary health insights from the Easytive Advisory Board, exploring habits, ingredients and movement.",
 };
 
 export default async function BlogPage() {

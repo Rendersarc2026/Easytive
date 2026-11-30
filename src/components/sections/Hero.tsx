@@ -1,7 +1,8 @@
 "use client";
 
+import { getImageProps } from "next/image";
 import { useEffect, useRef } from "react";
-import { HERO_MOBILE_QUERY, heroVideo } from "@/data/site";
+import { HERO_DESKTOP_QUERY, HERO_MOBILE_QUERY, heroVideo } from "@/data/site";
 import { Arrow } from "../icons";
 
 // Pre-launch hero: a muted, looping video (its headline is part of the video)
@@ -9,6 +10,12 @@ import { Arrow } from "../icons";
 // the rest the 16:9 one; <source media> picks it, so only one file downloads.
 // The poster <picture> behind shows the matching first frame until playback
 // starts, and stays when the visitor prefers reduced motion.
+// The posters are the page's largest paint: let the image optimiser send a
+// small WebP sized to the screen instead of the full JPEG.
+const common = { alt: "", sizes: "100vw" };
+const { props: posterDesktop } = getImageProps({ ...common, src: heroVideo.desktop.poster, width: 1280, height: 720 });
+const { props: posterMobile } = getImageProps({ ...common, src: heroVideo.mobile.poster, width: 1080, height: 1344 });
+
 export function Hero() {
   const video = useRef<HTMLVideoElement>(null);
 
@@ -51,9 +58,12 @@ export function Hero() {
 
   return (
     <section className="hero" aria-labelledby="hero-title">
+      {/* Hoisted to <head>, so the poster starts loading before the scripts. */}
+      <link rel="preload" as="image" fetchPriority="high" media={HERO_MOBILE_QUERY} imageSrcSet={posterMobile.srcSet} imageSizes="100vw" />
+      <link rel="preload" as="image" fetchPriority="high" media={HERO_DESKTOP_QUERY} imageSrcSet={posterDesktop.srcSet} imageSizes="100vw" />
       <picture className="hv-poster">
-        <source media={HERO_MOBILE_QUERY} srcSet={mobile.poster} />
-        <img src={desktop.poster} alt="" fetchPriority="high" />
+        <source media={HERO_MOBILE_QUERY} srcSet={posterMobile.srcSet} sizes="100vw" />
+        <img src={posterDesktop.src} srcSet={posterDesktop.srcSet} sizes="100vw" alt="" fetchPriority="high" />
       </picture>
       <video ref={video} className="hv" autoPlay muted loop playsInline preload="auto" aria-hidden="true" disablePictureInPicture>
         <source media={HERO_MOBILE_QUERY} src={mobile.src} type="video/mp4" />
@@ -61,9 +71,9 @@ export function Hero() {
       </video>
 
       <div className="hero-copy">
-        <h1 id="hero-title" className="sr">
+        <p id="hero-title" className="sr">
           {heroVideo.line}
-        </h1>
+        </p>
         <div className="ctas">
           <a className="btn btn-light" href="/about">
             About Us <Arrow />

@@ -22,7 +22,7 @@ export const whatsapp = {
 // 1280×720 for wide screens, 1080×1344 for phones and portrait screens (the wide
 // cut would crop its headline there). Muted, ~8s, looped.
 // `poster` is each video's first frame, shown until it starts playing.
-// `line` is the headline burned into the video, given to screen readers and search.
+// `line` names the hero for screen readers; the page's h1 is `homeHeading`, under the video.
 
 export const heroVideo = {
   line: "Easytive",
@@ -37,7 +37,12 @@ export const heroVideo = {
 };
 
 /** Screens that get the 4:5 cut. Phones (≤760px) also get a 4:5 hero frame in site.css. */
+/** The home page's h1 (sections/HomeIntro.tsx). */
+export const homeHeading = "Everyday bladder and urinary tract comfort.";
+
 export const HERO_MOBILE_QUERY = "(max-width: 760px), (orientation: portrait)";
+/** Every screen HERO_MOBILE_QUERY doesn't match. */
+export const HERO_DESKTOP_QUERY = "(min-width: 760.02px) and (orientation: landscape)";
 
 // ---- Medical advisory board ------------------------------------------------
 // PLACEHOLDER: names, roles and photos. Silhouettes until real headshots arrive.
@@ -133,7 +138,8 @@ export const socials = [
 export type SocialName = (typeof socials)[number]["name"];
 
 // ---- Legal pages (/privacy, /terms) --------------------------------------------
-// PLACEHOLDER: fill in the bracketed values before these pages go live.
+// PLACEHOLDER: fill in the bracketed values. Until none are left, both pages are
+// noindex and stay out of the sitemap (legalComplete).
 export const legal = {
   company: "[Registered company name]",
   address: "[Registered office address], Kochi, Kerala, India",
@@ -142,3 +148,6 @@ export const legal = {
   jurisdiction: "Kochi, Kerala",
   updated: "30 November 2026",
 };
+
+/** True once no bracketed placeholder is left above. */
+export const legalComplete = !Object.values(legal).some((v) => v.includes("["));

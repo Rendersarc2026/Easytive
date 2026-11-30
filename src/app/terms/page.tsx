@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeLink, linkBrand } from "@/components/HomeLink";
 import { LegalContact, LegalPage } from "@/components/LegalPage";
-import { legal } from "@/data/site";
+import { legal, legalComplete } from "@/data/site";
 import { siteOpenGraph } from "@/lib/site";
 
 // Terms for the pre-launch site (no sales yet). Add terms of sale, shipping and
@@ -10,8 +10,10 @@ import { siteOpenGraph } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Terms and conditions",
   alternates: { canonical: "/terms" },
+  // Kept out of search results while it still has placeholders (data/site.ts).
+  robots: legalComplete ? undefined : { index: false, follow: true },
   openGraph: { ...siteOpenGraph, url: "/terms" },
-  description: "The terms that apply when you use easytive.com.",
+  description: "The terms that apply when you use easytive.com, including our medical disclaimer, product information and intellectual property.",
 };
 
 export default function TermsPage() {

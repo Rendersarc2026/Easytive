@@ -15,11 +15,20 @@ export const SITE_META_DESCRIPTION =
 export const SITE_DESCRIPTION =
   "Easytive is a science-led health brand committed to expanding the possibilities of everyday life. We bring together global health research and the expertise of doctors and scientists to develop thoughtful care that helps people live beyond the limitations of their health.";
 
+/** Share card for pages without a picture of their own (public/og.png, 1200×630). */
+export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Easytive: everyday bladder and urinary tract comfort" };
+
+/**
+ * A stored photo resized for share cards. The originals can be several MB,
+ * which WhatsApp and others refuse to preview.
+ */
+export const shareImageUrl = (mediaPath: string) => `/_next/image?url=${encodeURIComponent(mediaPath)}&w=1200&q=75`;
+
 /**
  * Open Graph defaults. A page that sets its own `openGraph` replaces the layout's
  * whole object (Next.js doesn't merge it), so pages spread this and add their `url`.
  */
-export const siteOpenGraph = { type: "website", siteName: SITE_NAME } as const;
+export const siteOpenGraph = { type: "website" as const, siteName: SITE_NAME, locale: "en_IN", images: [SHARE_IMAGE] };
 
 /** Absolute URL for a site path ("/journal" → "https://…/journal"). */
 export const absoluteUrl = (path: string) => `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;

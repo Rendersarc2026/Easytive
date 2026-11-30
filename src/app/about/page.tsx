@@ -10,7 +10,7 @@ import { siteOpenGraph } from "@/lib/site";
 // About page. All copy is editable in the admin (About us); the defaults in
 // data/site.ts follow the "About Easytive" brief word for word.
 export const metadata: Metadata = {
-  title: "About us",
+  title: { absolute: "About Easytive · Science-led urinary health" },
   alternates: { canonical: "/about" },
   openGraph: { ...siteOpenGraph, url: "/about" },
   description:

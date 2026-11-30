@@ -65,6 +65,10 @@ export class UploadError extends Error {
 // decodes to a huge bitmap (a "decompression bomb") is refused.
 const MAX_PIXELS = 70_000_000;
 
+// Longest side kept. Pages never show a photo wider than this, and bigger files
+// only slow down the first view and share previews.
+const MAX_SIDE = 2000;
+
 /**
  * Re-encode an image so nothing but its pixels (and colour profile) is
  * published. Phone photos carry EXIF: GPS location, device serial, capture
@@ -74,7 +78,7 @@ const MAX_PIXELS = 70_000_000;
  */
 async function stripMetadata(bytes: Uint8Array, ext: Exclude<Ext, "mp4">): Promise<Uint8Array<ArrayBuffer>> {
   try {
-    const img = sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: "error" }).autoOrient().keepIccProfile();
+    const img = sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: "error" }).autoOrient().resize({ width: MAX_SIDE, height: MAX_SIDE, fit: "inside", withoutEnlargement: true }).keepIccProfile();
     const out =
       ext === "jpg"
         ? img.jpeg({ quality: 90, mozjpeg: true })

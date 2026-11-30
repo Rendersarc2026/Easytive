@@ -1,6 +1,7 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/sections/Footer";
 import { Hero } from "@/components/sections/Hero";
+import { HomeIntro } from "@/components/sections/HomeIntro";
 import type { Metadata } from "next";
 import { socials } from "@/data/site";
 import { absoluteUrl, jsonLd, SITE_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
@@ -33,7 +34,7 @@ const structuredData = {
   ],
 };
 
-// Pre-launch page: logo + blog header, hero and footer only. The full site lives on the
+// Pre-launch page: logo + blog header, hero, a short intro with the latest articles, and footer. The full site lives on the
 // `abin/future-update` branch; revert this commit to bring it back at launch.
 // The hero is a video (data/site.ts → heroVideo).
 export default function Home() {
@@ -43,6 +44,7 @@ export default function Home() {
       <Header />
       <main id="top">
         <Hero />
+        <HomeIntro />
       </main>
       <Footer />
     </>

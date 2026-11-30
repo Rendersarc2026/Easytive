@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./site.css";
-import { SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
+import { SHARE_IMAGE, SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 
 const playfair = Playfair_Display({
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   description: SITE_META_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: siteOpenGraph,
-  twitter: { card: "summary", site: "@easytivehealth" },
+  twitter: { card: "summary_large_image", site: "@easytivehealth", images: [SHARE_IMAGE] },
   formatDetection: { telephone: false, email: false, address: false },
 };
 

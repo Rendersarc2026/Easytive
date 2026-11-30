@@ -8,8 +8,9 @@ import { Header } from "@/components/Header";
 import { Arrow } from "@/components/icons";
 import { PageLoader } from "@/components/PageLoader";
 import { Footer } from "@/components/sections/Footer";
-import { getPostBySlug, getPublishedSlugs, type PublishedPost } from "@/data/blog";
-import { absoluteUrl, excerpt, jsonLd, SITE_NAME, SITE_URL } from "@/lib/site";
+import { getPostBySlug, getPublicPage, getPublishedSlugs, type PublishedPost } from "@/data/blog";
+import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_NAME, SITE_URL } from "@/lib/site";
+import { PostCard } from "../post-card";
 
 // Article page: grey title block over the photo on the left (pinned on desktop),
 // author + body on the right. Stacks title → photo → text on phones.
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/journal/[slug]">)
   const a = await findArticle((await params).slug);
   if (!a) return {};
   const description = a.body[0] ? excerpt(a.body[0]) : undefined;
-  const images = a.cover ? [{ url: a.cover, alt: a.coverAlt || a.title }] : undefined;
+  const images = a.cover ? [{ url: shareImageUrl(a.cover), alt: a.coverAlt || a.title }] : [SHARE_IMAGE];
   return {
     title: a.title,
     description,
@@ -45,9 +46,9 @@ export async function generateMetadata({ params }: PageProps<"/journal/[slug]">)
       modifiedTime: a.updatedAt,
       authors: a.author ? [a.author] : undefined,
       section: a.tag || undefined,
-      ...(images && { images }),
+      images,
     },
-    twitter: { card: images ? "summary_large_image" : "summary", site: "@easytivehealth", title: a.title, description, ...(images && { images }) },
+    twitter: { card: "summary_large_image", site: "@easytivehealth", title: a.title, description, images },
   };
 }
 
@@ -133,6 +134,7 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
   if (!a) notFound();
 
   const { body, reviewNote } = splitReview(a);
+  const others = (await getPublicPage(null)).posts.filter((p) => p.slug !== a.slug).slice(0, 2);
 
   // Last word in italics, like the site's other headings ("you *today*?").
   const cut = a.title.lastIndexOf(" ");
@@ -178,13 +180,25 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
         </div>
         <div className="art-body">
           {body.map((p, i) => {
-            // A paragraph that is only *text* is a section heading.
-            const heading = /^\*([^*\n]+)\*$/.exec(p);
+            // A paragraph that is only *text* (or *text*:) is a section heading.
+            const heading = /^\*([^*\n]+?):?\*:?$/.exec(p.trim());
             return heading ? <h2 key={i}>{linkBrand(heading[1])}</h2> : <p key={i}>{withBold(p)}</p>;
           })}
         </div>
         <hr className="art-rule" />
         {reviewNote && <p className="art-review">{linkBrand(reviewNote)}</p>}
+        {others.length > 0 && (
+          <nav className="art-next" aria-labelledby="art-next-title">
+            <h2 id="art-next-title" className="label">
+              Read next
+            </h2>
+            <div className="posts">
+              {others.map((p) => (
+                <PostCard key={p.slug} post={p} heading="h3" sizes="(min-width: 900px) 22vw, 45vw" />
+              ))}
+            </div>
+          </nav>
+        )}
         <Link className="link art-back" href="/journal">
           All articles <Arrow />
         </Link>
