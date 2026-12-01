@@ -49,9 +49,10 @@ export function Footer() {
         </div>
         <div className="fine">
           <p>
-            These statements have not been evaluated by any regulatory authority. <HomeLink /> products are dietary supplements and are
-            not intended to diagnose, treat, cure or prevent any disease. Consult your doctor before use if you are pregnant, nursing
-            or on medication.
+            The information provided by <HomeLink /> on this website, including our blog, is intended for general awareness and
+            educational purposes only. It is not intended to diagnose, treat, cure or prevent any disease, or serve as a substitute for
+            professional medical advice. Always consult a qualified healthcare professional regarding any medical condition or before
+            starting any supplement. In case of an emergency, seek immediate medical attention.
           </p>
           <div className="flegal">
             <Link href="/privacy">Privacy policy</Link>

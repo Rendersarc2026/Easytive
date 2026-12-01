@@ -32,9 +32,11 @@ export default async function BlogPage() {
               </h1>
               <div className="r">
                 <p>
-                  Everyday urinary health insights from the <HomeLink /> Advisory Board, exploring habits, ingredients and
-                  movement.
+                  <HomeLink /> is built on one idea: no one should live a smaller life because of their body or mind. We’re
+                  starting with urinary health, the concern people talk about the least, with doctor-led answers to the questions
+                  they keep to themselves.
                 </p>
+                <p>Make room for more of life.</p>
               </div>
             </div>
             <div className="posts">

@@ -234,7 +234,6 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 .about-intro h1 { font-size: clamp(2.1rem, 4.2vw, 3.7rem); max-width: 22ch; margin-inline: auto; }
 .about-intro p { color: var(--muted); max-width: 56ch; margin: 26px auto 0; }
 /* Home page: the intro and latest articles under the hero video (sections/HomeIntro.tsx) */
-.home-intro .link { margin-top: 34px; }
 .home-journal { padding-block: 0 calc(var(--sec) * 1.2); }
 .about-values { padding-block: var(--sec) 0; }
 .about-values .post h3 { font-style: italic; }

@@ -12,13 +12,10 @@ export async function HomeIntro() {
   const [{ about }, { posts }] = await Promise.all([getSiteData(), getPublicPage(null)]);
   return (
     <>
-      <section className="about-intro home-intro">
+      <section className="about-intro">
         <div className="wrap">
           <span className="label">{linkBrand(about.eyebrow)}</span>
           <p>{linkBrand(about.intro)}</p>
-          <a className="link" href="/about">
-            About Us <Arrow />
-          </a>
         </div>
       </section>
       {posts.length > 0 && (
