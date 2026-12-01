@@ -9,7 +9,8 @@ import { Arrow } from "@/components/icons";
 import { PageLoader } from "@/components/PageLoader";
 import { Footer } from "@/components/sections/Footer";
 import { getPostBySlug, getPublicPage, getPublishedSlugs, type PublishedPost } from "@/data/blog";
-import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_NAME, SITE_URL } from "@/lib/site";
+import { breadcrumb, journalRef, publisher, schemaGraph } from "@/lib/schema";
+import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_NAME } from "@/lib/site";
 import { PostCard } from "../post-card";
 
 // Article page: grey title block over the photo on the left (pinned on desktop),
@@ -78,6 +79,7 @@ function articleJsonLd(a: PublishedPost) {
   const reviewed = Boolean(splitReview(a).reviewNote);
   const posting = {
     "@type": "BlogPosting",
+    "@id": `${url}#article`,
     headline: a.title,
     description: a.body[0] ? excerpt(a.body[0]) : undefined,
     url,
@@ -88,19 +90,13 @@ function articleJsonLd(a: PublishedPost) {
     author,
     articleSection: a.tag || undefined,
     inLanguage: "en",
-    publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL, logo: absoluteUrl("/easytive-logo.png") },
+    isPartOf: journalRef,
+    publisher,
   };
-  const breadcrumb = {
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
-      { "@type": "ListItem", position: 2, name: "The Easy Journal", item: absoluteUrl("/journal") },
-      { "@type": "ListItem", position: 3, name: a.title },
-    ],
-  };
+  const crumbs = breadcrumb({ name: journalRef.name, path: "/journal" }, { name: a.title });
   // "Medically reviewed by …": the page was reviewed by the author.
   const page = reviewed && author ? { "@type": "MedicalWebPage", "@id": url, url, name: a.title, reviewedBy: author, lastReviewed: a.publishedOn || undefined } : null;
-  return { "@context": "https://schema.org", "@graph": page ? [posting, page, breadcrumb] : [posting, breadcrumb] };
+  return page ? schemaGraph(posting, page, crumbs) : schemaGraph(posting, crumbs);
 }
 
 export default function ArticlePage({ params }: PageProps<"/journal/[slug]">) {

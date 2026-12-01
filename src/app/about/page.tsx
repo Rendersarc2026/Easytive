@@ -5,17 +5,37 @@ import { Header } from "@/components/Header";
 import { Board } from "@/components/sections/Board";
 import { Footer } from "@/components/sections/Footer";
 import { getSiteData } from "@/data/store";
-import { siteOpenGraph } from "@/lib/site";
+import { breadcrumb, organization, schemaGraph, websiteRef } from "@/lib/schema";
+import { absoluteUrl, jsonLd, siteOpenGraph } from "@/lib/site";
 
 // About page. All copy is editable in the admin (About us); the defaults in
 // data/site.ts follow the "About Easytive" brief word for word.
+const TITLE = "About Easytive · Science-led urinary health";
+const DESCRIPTION =
+  "Easytive is a science-led health brand bringing together global health research and the expertise of doctors and scientists.";
+
 export const metadata: Metadata = {
-  title: { absolute: "About Easytive · Science-led urinary health" },
+  title: { absolute: TITLE },
   alternates: { canonical: "/about" },
   openGraph: { ...siteOpenGraph, url: "/about" },
-  description:
-    "Easytive is a science-led health brand bringing together global health research and the expertise of doctors and scientists.",
+  description: DESCRIPTION,
 };
+
+// The page about the brand, with the brand as its subject. The doctors are left
+// out: they are placeholders, and the section is hidden.
+const structuredData = schemaGraph(
+  {
+    "@type": "AboutPage",
+    "@id": absoluteUrl("/about"),
+    url: absoluteUrl("/about"),
+    name: TITLE,
+    description: DESCRIPTION,
+    inLanguage: "en",
+    isPartOf: websiteRef,
+    mainEntity: organization,
+  },
+  breadcrumb({ name: "About us" }),
+);
 
 // "Meet the minds behind the science" team section — hidden for now.
 // Flip to true to show it again.
@@ -25,6 +45,7 @@ export default async function AboutPage() {
   const { about, doctors } = await getSiteData();
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       <Header />
       <main className="about">
         <section className="about-intro">
