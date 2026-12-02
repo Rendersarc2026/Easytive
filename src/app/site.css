@@ -137,7 +137,7 @@ main:not(#top) { min-height: calc(100svh - 68px); }
   padding-inline: 20px;
 }
 .hero-copy .ctas { display: flex; justify-content: center; }
-.hero-copy .btn-light:hover { background: var(--white); opacity: 0.9; }
+.hero-copy .btn-light:hover { background: var(--white); color: var(--ink); opacity: 0.9; }
 /* Smaller hero button on phones so it doesn't crowd the video. */
 @media (max-width: 760px) {
   .hero-copy .btn { height: 38px; padding: 0 18px; gap: 9px; font-size: 0.62rem; letter-spacing: 0.2em; }
