@@ -199,7 +199,9 @@ main:not(#top) { min-height: calc(100svh - 68px); }
    the whole photo is in view, then pins. */
 .article { display: grid; grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); }
 .art-l { position: sticky; bottom: 0; align-self: end; min-height: calc(100svh - 68px); display: grid; grid-template-rows: 1fr auto; }
-.art-head { background: var(--cloudy); padding: clamp(40px, 7vh, 96px) var(--pad) clamp(40px, 8vh, 110px); }
+/* Same grey-block height on every article (sized for a 4-line title + 2-line
+   subtitle), so the photo starts at the same place whatever the title length. */
+.art-head { background: var(--cloudy); min-height: clamp(330px, calc(24vw + 110px), 520px); padding: clamp(32px, 3.5vw, 72px) var(--pad); }
 .art-head .label { display: block; margin-bottom: 18px; }
 .art-head h1 { font-size: clamp(2.4rem, 4.4vw, 4.4rem); line-height: 1.04; max-width: 14ch; }
 .art-head .nowrap { white-space: nowrap; }
@@ -226,7 +228,7 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 @media (max-width: 899px) {
   .article { grid-template-columns: 1fr; }
   .art-l { position: static; align-self: auto; min-height: 0; display: block; }
-  .art-head { padding-block: 44px 40px; }
+  .art-head { min-height: 0; padding-block: 44px 40px; }
   .art-head h1 { max-width: none; }
   .art-ph { aspect-ratio: 4 / 3; }
   .art-r { padding-block: 36px var(--sec); max-width: none; }
