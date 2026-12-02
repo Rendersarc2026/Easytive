@@ -191,16 +191,21 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 /* content pages end with extra air before the dark footer */
 .bloglist { padding-block-end: calc(var(--sec) * 1.5); }
 
-/* blog article: grey title + photo on the left (pinned on desktop), author + text on the right */
+/* blog article: grey title + photo on the left, author + text on the right.
+   The photo keeps its 16:10 shape (covers have text baked in, so it must never
+   be squeezed into a strip). On desktop the left column is at least a screen
+   tall (the grey block takes the spare height) and sticks by its bottom edge:
+   if it fits it stays pinned under the header; if it's taller it scrolls until
+   the whole photo is in view, then pins. */
 .article { display: grid; grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); }
-.art-l { position: sticky; top: 68px; height: calc(100svh - 68px); min-height: 560px; display: grid; grid-template-rows: minmax(50%, auto) minmax(0, 1fr); }
+.art-l { position: sticky; bottom: 0; align-self: end; min-height: calc(100svh - 68px); display: grid; grid-template-rows: 1fr auto; }
 .art-head { background: var(--cloudy); padding: clamp(40px, 7vh, 96px) var(--pad) clamp(40px, 8vh, 110px); }
 .art-head .label { display: block; margin-bottom: 18px; }
 .art-head h1 { font-size: clamp(2.4rem, 4.4vw, 4.4rem); line-height: 1.04; max-width: 14ch; }
 .art-head .nowrap { white-space: nowrap; }
 .art-sub { margin: clamp(16px, 2.2vw, 24px) 0 0; display: grid; gap: 2px; font-size: clamp(0.95rem, 1.2vw, 1.1rem); line-height: 1.45; color: var(--ink); }
 .art-sub .note { color: #5a5853; font-weight: 300; }
-.art-ph { position: relative; overflow: hidden; background: var(--tile); }
+.art-ph { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--tile); }
 .art-ph img { object-fit: cover; }
 .art-r { padding: clamp(56px, 22vh, 220px) var(--pad) calc(var(--sec) * 1.2); max-width: 680px; }
 .art-by { display: flex; align-items: center; gap: 14px; margin-bottom: clamp(28px, 4vw, 44px); }
@@ -220,7 +225,7 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 @media (min-width: 900px) { .art-body { text-align: justify; hyphens: auto; } }
 @media (max-width: 899px) {
   .article { grid-template-columns: 1fr; }
-  .art-l { position: static; height: auto; min-height: 0; display: block; }
+  .art-l { position: static; align-self: auto; min-height: 0; display: block; }
   .art-head { padding-block: 44px 40px; }
   .art-head h1 { max-width: none; }
   .art-ph { aspect-ratio: 4 / 3; }

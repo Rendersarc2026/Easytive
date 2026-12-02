@@ -13,7 +13,7 @@ import { breadcrumb, journalRef, publisher, schemaGraph } from "@/lib/schema";
 import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_NAME } from "@/lib/site";
 import { PostCard } from "../post-card";
 
-// Article page: grey title block over the photo on the left (pinned on desktop),
+// Article page: grey title block over the photo on the left (sticky on desktop),
 // author + body on the right. Stacks title → photo → text on phones.
 // The slug is URL data, so the article streams inside <Suspense>; the header,
 // footer and a loading spinner show instantly on navigation.
