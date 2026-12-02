@@ -60,11 +60,9 @@ export default async function BlogPage() {
               </h1>
               <div className="r">
                 <p>
-                  <HomeLink /> is built on one idea: no one should live a smaller life because of their body or mind. We’re
-                  starting with urinary health, the concern people talk about the least, with doctor-led answers to the questions
-                  they keep to themselves.
+                  Urinary wellness is where we begin. Explore doctor-led insights and informed perspectives on the <HomeLink />{" "}
+                  blog.
                 </p>
-                <p>Make room for more of life.</p>
               </div>
             </div>
             <div className="posts">

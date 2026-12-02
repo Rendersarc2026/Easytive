@@ -1,12 +1,13 @@
 "use client";
 
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { HERO_DESKTOP_QUERY, HERO_MOBILE_QUERY, heroVideo } from "@/data/site";
 import { Arrow } from "../icons";
 
 // Pre-launch hero: a muted, looping video (its headline is part of the video)
-// and the launch-updates button. Phones and portrait screens get the 4:5 cut,
+// and the About us button. Phones and portrait screens get the 4:5 cut,
 // the rest the 16:9 one; <source media> picks it, so only one file downloads.
 // The poster <picture> behind shows the matching first frame until playback
 // starts, and stays when the visitor prefers reduced motion.
@@ -75,9 +76,9 @@ export function Hero() {
           {heroVideo.line}
         </h1>
         <div className="ctas">
-          <a className="btn btn-light" href="#letter">
-            Get launch updates <Arrow />
-          </a>
+          <Link className="btn btn-light" href="/about">
+            About us <Arrow />
+          </Link>
         </div>
       </div>
     </section>
