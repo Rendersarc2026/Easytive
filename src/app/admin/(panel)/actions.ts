@@ -5,8 +5,9 @@
 // so the blog and this admin show the change immediately.
 //
 // Rows are addressed by their database id (a hidden `id` field). A post's
-// cover changes only when a new file is uploaded (`upload`); the image goes
-// to the storage bucket. Deleting is a soft delete (is_active = false), and
+// cover changes only when a new file is uploaded (`upload`), and the author's
+// photo when one is sent as `authorPhoto` (or cleared with
+// `removeAuthorPhoto`); images go to the storage bucket. Deleting is a soft delete (is_active = false), and
 // no image is ever removed from the bucket, so a post can be restored.
 
 import { updateTag } from "next/cache";
@@ -32,8 +33,8 @@ function postId(fd: FormData): number | null {
  * sent. A rejected upload sends the editor back with ?error=upload-<reason>,
  * which the page explains.
  */
-async function uploadedKey(fd: FormData, userId: string): Promise<string | undefined> {
-  const file = fd.get("upload");
+async function uploadedKey(fd: FormData, userId: string, field = "upload"): Promise<string | undefined> {
+  const file = fd.get(field);
   if (!(file instanceof File) || file.size === 0) return undefined;
   if (!(await hit(limitKey("upload", userId), 60, 60 * 60)).ok) redirect(`${PAGE}?error=upload-rate`);
   try {
@@ -83,7 +84,8 @@ export async function createArticle(fd: FormData) {
   if (!complete(input) || !sentFile(fd)) redirect(`${PAGE}?error=post-missing`);
   const coverKey = await uploadedKey(fd, user.id);
   if (!coverKey) redirect(`${PAGE}?error=post-missing`);
-  await createPost({ ...input, coverKey });
+  const authorPhotoKey = await uploadedKey(fd, user.id, "authorPhoto");
+  await createPost({ ...input, coverKey, authorPhotoKey });
   updateTag("blog");
 }
 
@@ -94,7 +96,8 @@ export async function saveArticle(fd: FormData) {
   const input = readPost(fd);
   if (!complete(input) || (!sentFile(fd) && !(await hasCover(id)))) redirect(`${PAGE}?error=post-missing`);
   const coverKey = await uploadedKey(fd, user.id);
-  await updatePost(id, { ...input, coverKey });
+  const authorPhotoKey = await uploadedKey(fd, user.id, "authorPhoto");
+  await updatePost(id, { ...input, coverKey, authorPhotoKey, removeAuthorPhoto: fd.get("removeAuthorPhoto") === "on" });
   updateTag("blog");
 }
 

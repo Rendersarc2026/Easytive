@@ -1118,6 +1118,20 @@ html:has(.a-shell[data-menu="open"]) {
   font-size: 11px;
 }
 
+.a-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  font-size: 13px;
+  color: #7a7168;
+  cursor: pointer;
+}
+
+.a-check input {
+  margin: 0;
+}
+
 .a-photopicked {
   display: flex;
   flex-wrap: wrap;

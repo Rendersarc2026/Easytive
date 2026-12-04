@@ -1,9 +1,11 @@
 "use client";
 
-// Cover photo picker for the blog form. Shows the current photo, or the file
-// just picked (before it's uploaded), and opens either one full size when the
-// preview is clicked. The file itself is sent with the form as `upload`; with
-// no file the photo stays as it is.
+// Photo picker for the blog form (cover photo, author photo). Shows the
+// current photo, or the file just picked (before it's uploaded), and opens
+// either one full size when the preview is clicked. The file itself is sent
+// with the form under `name` (default `upload`); with no file the photo stays
+// as it is. With `removeName`, an optional photo can also be cleared: a
+// checkbox sends that field as "on".
 //
 // The same limits as the server (src/lib/media.ts) are checked as soon as a
 // file is picked, so a wrong file is flagged red before saving.
@@ -17,8 +19,22 @@ type Picked = { url: string; name: string; size: number };
 
 const sizeText = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-export function PhotoField({ current, id, label = "Photo", required = false }: { current: string; id: string; label?: string; required?: boolean }) {
+type Props = {
+  current: string;
+  id: string;
+  label?: string;
+  required?: boolean;
+  /** Form field the file is sent as. */
+  name?: string;
+  /** Shown when the field is required and empty. */
+  missingText?: string;
+  /** Adds a "Remove photo" checkbox (sent under this name) when there is a current photo. */
+  removeName?: string;
+};
+
+export function PhotoField({ current, id, label = "Photo", required = false, name = "upload", missingText = "Choose a cover photo.", removeName }: Props) {
   const [picked, setPicked] = useState<Picked | null>(null);
+  const [removed, setRemoved] = useState(false);
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
@@ -46,7 +62,7 @@ export function PhotoField({ current, id, label = "Photo", required = false }: {
     setPicked(null);
   }
 
-  const shown = picked?.url ?? current;
+  const shown = picked?.url ?? (removed ? "" : current);
 
   return (
     <div className="a-photofield">
@@ -77,7 +93,7 @@ export function PhotoField({ current, id, label = "Photo", required = false }: {
             ref={input}
             className="a-file"
             id={`${id}-upload`}
-            name="upload"
+            name={name}
             type="file"
             accept={TYPES.join(",")}
             required={required}
@@ -93,9 +109,14 @@ export function PhotoField({ current, id, label = "Photo", required = false }: {
               </button>
             </span>
           ) : (
-            <span className="a-cardhint">JPEG, PNG, WebP or AVIF, up to 4 MB.{current ? " Pick a file to replace the current photo." : ""}</span>
+            <span className="a-cardhint">JPEG, PNG, WebP or AVIF, up to 4 MB.{current && !removed ? " Pick a file to replace the current photo." : ""}</span>
           )}
-          <span className="a-fielderr">{problem || "Choose a cover photo."}</span>
+          {removeName && current && !picked && (
+            <label className="a-check">
+              <input type="checkbox" name={removeName} checked={removed} onChange={(e) => setRemoved(e.currentTarget.checked)} /> Remove photo
+            </label>
+          )}
+          <span className="a-fielderr">{problem || missingText}</span>
         </div>
       </div>
 

@@ -30,6 +30,8 @@ export type BlogPost = {
   authorQualifications: string;
   /** Second line under it ("Reg. No. 37061, Delhi Medical Council"), or "". */
   authorRegistration: string;
+  /** /media path of the author's photo, or null (the article then shows a plain avatar). */
+  authorPhoto: string | null;
   /** "YYYY-MM-DD", or "" when no date is set. For the admin's date input. */
   publishedOn: string;
   /** The date as readers see it: "12 Oct 2026". */
@@ -54,6 +56,7 @@ export type BlogPostRow = {
   author: string;
   author_qualifications: string;
   author_registration: string;
+  author_photo_key: string | null;
   published_on: string | null;
   updated_at: string;
   body: string;
@@ -100,6 +103,7 @@ function toPost(r: BlogPostRow): BlogPost {
     author: r.author,
     authorQualifications: r.author_qualifications,
     authorRegistration: r.author_registration,
+    authorPhoto: r.author_photo_key ? `/media/${r.author_photo_key}` : null,
     publishedOn: r.published_on ?? "",
     date: formatPostDate(r.published_on),
     updatedAt: r.updated_at,
@@ -162,7 +166,7 @@ async function postsPage(scope: "public" | "all", cursor: string | null, limit: 
   const size = Math.min(Math.max(1, Math.floor(limit)), MAX_PAGE);
   const at = cursor ? CURSOR.exec(cursor) : null;
   const rows = await sql<BlogPostRow[]>`
-    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
     from easytive.blog_posts
     where is_active
       ${scope === "public" ? sql`and slug is not null` : sql``}
@@ -184,7 +188,7 @@ export async function getPostBySlug(slug: string): Promise<PublishedPost | undef
   cacheLife("hours");
   cacheTag("blog");
   const [row] = await db()<BlogPostRow[]>`
-    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
     from easytive.blog_posts
     where is_active and slug = ${slug}
   `;
@@ -242,6 +246,10 @@ export type PostInput = {
   reviewNote: string;
   /** New cover object key, or undefined to keep the current one. */
   coverKey?: string;
+  /** New author photo key, or undefined to keep the current one. */
+  authorPhotoKey?: string;
+  /** Clear the author photo (ignored when a new one is given). */
+  removeAuthorPhoto?: boolean;
 };
 
 /** A slug for `title` that no other post uses: "title", else "title-2", "title-3"… */
@@ -264,8 +272,8 @@ export async function createPost(input: PostInput & { coverKey: string }): Promi
   const user = await requireUser();
   const slug = await freeSlug(input.title, 0);
   const [row] = await db()<{ id: string }[]>`
-    insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, published_on, body, review_note, cover_key, cover_alt, updated_by)
-    values (${slug}, ${input.title}, ${input.subtitle}, ${input.subtitleNote}, ${input.tag}, ${input.author}, ${input.authorQualifications}, ${input.authorRegistration}, ${input.publishedOn}, ${input.body.join("\n\n")}, ${input.reviewNote}, ${input.coverKey}, ${input.title}, ${user.id})
+    insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on, body, review_note, cover_key, cover_alt, updated_by)
+    values (${slug}, ${input.title}, ${input.subtitle}, ${input.subtitleNote}, ${input.tag}, ${input.author}, ${input.authorQualifications}, ${input.authorRegistration}, ${input.authorPhotoKey ?? null}, ${input.publishedOn}, ${input.body.join("\n\n")}, ${input.reviewNote}, ${input.coverKey}, ${input.title}, ${user.id})
     returning id
   `;
   return Number(row.id);
@@ -286,6 +294,7 @@ export async function updatePost(id: number, input: PostInput): Promise<boolean>
       author = ${input.author},
       author_qualifications = ${input.authorQualifications},
       author_registration = ${input.authorRegistration},
+      author_photo_key = coalesce(${input.authorPhotoKey ?? null}, case when ${input.removeAuthorPhoto === true} then null else p.author_photo_key end),
       published_on = ${date},
       body = ${input.body.join("\n\n")},
       review_note = ${input.reviewNote},

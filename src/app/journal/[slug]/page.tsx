@@ -74,6 +74,7 @@ function articleJsonLd(a: PublishedPost) {
         name: a.author,
         honorificSuffix: a.authorQualifications.replace(/[,\s]+$/, "") || undefined,
         description: a.authorRegistration || undefined,
+        image: a.authorPhoto ? absoluteUrl(a.authorPhoto) : undefined,
       }
     : undefined;
   const reviewed = Boolean(splitReview(a).reviewNote);
@@ -159,15 +160,19 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
 
       <div className="art-r">
         <div className="art-by">
-          <svg className="av" viewBox="0 0 100 100" aria-hidden="true">
-            <clipPath id="av-clip">
-              <circle cx="50" cy="50" r="50" />
-            </clipPath>
-            <g clipPath="url(#av-clip)">
-              <circle cx="50" cy="40" r="38" />
-              <path d="M0 100V84C0 74 22 68 50 68s50 6 50 16v16z" />
-            </g>
-          </svg>
+          {a.authorPhoto ? (
+            <Image className="av" src={a.authorPhoto} alt={a.author} width={100} height={100} sizes="50px" />
+          ) : (
+            <svg className="av" viewBox="0 0 100 100" aria-hidden="true">
+              <clipPath id="av-clip">
+                <circle cx="50" cy="50" r="50" />
+              </clipPath>
+              <g clipPath="url(#av-clip)">
+                <circle cx="50" cy="40" r="38" />
+                <path d="M0 100V84C0 74 22 68 50 68s50 6 50 16v16z" />
+              </g>
+            </svg>
+          )}
           <div>
             <b>{linkBrand(a.author)}</b>
             {a.authorQualifications && <span>{linkBrand(a.authorQualifications)}</span>}
