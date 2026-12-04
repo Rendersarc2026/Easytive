@@ -38,6 +38,8 @@ export const website = {
   "@type": "WebSite",
   "@id": WEBSITE_ID,
   name: SITE_NAME,
+  // Other names Google may show as the site name in results.
+  alternateName: ["Easytive Health", "easytive.com"],
   url: SITE_URL,
   inLanguage: "en",
   publisher: { "@id": ORGANIZATION_ID },
