@@ -15,7 +15,7 @@ const playfair = Playfair_Display({
 // and `alternates.canonical`.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} · Everyday bladder and urinary tract comfort`, template: `%s · ${SITE_NAME}` },
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   description: SITE_META_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: siteOpenGraph,

@@ -9,7 +9,7 @@ export const SITE_NAME = "Easytive";
 
 /** Meta description for the site (≤155 chars so search results don't cut it off). */
 export const SITE_META_DESCRIPTION =
-  "Easytive is a science-led health brand for everyday bladder and urinary tract comfort, built on global health research and the expertise of doctors.";
+  "Easytive is a science-led health brand committed to expanding the possibilities of everyday life.";
 
 /** Full brand description, for the Organization structured data. */
 export const SITE_DESCRIPTION =
