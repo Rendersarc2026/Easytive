@@ -21,6 +21,11 @@ export const metadata: Metadata = {
   openGraph: siteOpenGraph,
   twitter: { card: "summary_large_image", site: "@easytivehealth", images: [SHARE_IMAGE] },
   formatDetection: { telephone: false, email: false, address: false },
+  // Search Console / Bing Webmaster Tools ownership tags, from their "HTML tag" option.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

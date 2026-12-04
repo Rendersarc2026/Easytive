@@ -23,6 +23,7 @@ npm run dev
 | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` | Storage bucket over its S3 API |
 | `CRON_SECRET` | Bearer token for the daily `/api/cron/db-ping` |
 | `SITE_URL` | Optional. Public address for canonical links, sitemap and share cards (defaults to the Vercel production domain) |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. `content` value of the Search Console / Bing Webmaster Tools HTML-tag verification |
 
 ## Where things are
 

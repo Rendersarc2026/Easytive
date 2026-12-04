@@ -1,21 +1,27 @@
 // schema.org building blocks for the pages' JSON-LD. Render with `jsonLd` (lib/site.ts).
 // Only state what the page itself shows; never invent ratings, reviewers or addresses.
-import { legal, socials, whatsapp } from "@/data/site";
+import { businessAddress, legal, listings, socials, whatsapp } from "@/data/site";
 import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./site";
 
 const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const JOURNAL_ID = `${absoluteUrl("/journal")}#blog`;
 
+const filledIn = (v: string) => !v.includes("[");
+const addressComplete = Object.values(businessAddress).every(filledIn);
+
 /** The brand in full, for the pages about it (home, about). */
 export const organization = {
   "@type": "Organization",
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
+  // Placeholders stay out: these must match the directory listings exactly.
+  legalName: filledIn(legal.company) ? legal.company : undefined,
   url: SITE_URL,
   logo: absoluteUrl("/easytive-logo.png"),
   description: SITE_DESCRIPTION,
-  sameAs: socials.map((s) => s.href),
+  address: addressComplete ? { "@type": "PostalAddress", ...businessAddress } : undefined,
+  sameAs: [...socials.map((s) => s.href), ...listings],
   contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: `+${whatsapp.number}`, email: legal.email },
 };
 

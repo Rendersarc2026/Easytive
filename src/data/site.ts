@@ -134,12 +134,30 @@ export const socials = [
 
 export type SocialName = (typeof socials)[number]["name"];
 
+// ---- Directory listings (Organization `sameAs`, not shown in the footer) -------
+// Add each business listing once it is live and verified: Google Business Profile
+// (its share link), Bing Places, Justdial, Crunchbase, Trustpilot, etc.
+// Use the listing's public URL, not its edit/dashboard URL.
+export const listings: string[] = [];
+
+// ---- Business address (legal pages, Organization structured data) -------------
+// The one source for the address. Directory listings must copy it character for
+// character, so search engines match them to the site.
+// PLACEHOLDER: fill in the bracketed values.
+export const businessAddress = {
+  streetAddress: "[Registered office address]",
+  addressLocality: "Kochi",
+  addressRegion: "Kerala",
+  postalCode: "[PIN code]",
+  addressCountry: "IN",
+};
+
 // ---- Legal pages (/privacy, /terms) --------------------------------------------
 // PLACEHOLDER: fill in the bracketed values. Until none are left, both pages are
 // noindex and stay out of the sitemap (legalComplete).
 export const legal = {
   company: "[Registered company name]",
-  address: "[Registered office address], Kochi, Kerala, India",
+  address: `${businessAddress.streetAddress}, ${businessAddress.addressLocality}, ${businessAddress.addressRegion} ${businessAddress.postalCode}, India`,
   email: "info@easytive.com",
   grievanceOfficer: "[Grievance Officer name]",
   jurisdiction: "Kochi, Kerala",
