@@ -16,7 +16,7 @@ export const SITE_DESCRIPTION =
   "Easytive is a science-led health brand committed to expanding the possibilities of everyday life. We bring together global health research and the expertise of doctors and scientists to develop thoughtful care that helps people live beyond the limitations of their health.";
 
 /** Share card for pages without a picture of their own (public/og.png, 1200×630). */
-export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Easytive: everyday bladder and urinary tract comfort" };
+export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Easytive logo" };
 
 /**
  * A stored photo resized for share cards. The originals can be several MB,
