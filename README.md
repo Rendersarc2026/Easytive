@@ -26,6 +26,7 @@ npm run dev
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. `content` value of the Search Console / Bing Webmaster Tools HTML-tag verification |
 | `INDEXNOW_KEY` | Optional. 8–128 letters, digits or dashes (e.g. `openssl rand -hex 16`). Journal saves are then pushed to Bing and other IndexNow engines; the key is served at `/indexnow-key.txt` |
 | `NEXT_PUBLIC_GA_ID` | Optional. Google Analytics 4 Measurement ID (`G-…`). Loads GA on public pages only (never `/admin`); read at build time, so redeploy after changing it |
+| `NEXT_PUBLIC_CLARITY_ID` | Optional. Microsoft Clarity project ID (from `clarity.microsoft.com/projects/view/<id>`). Session recordings and heatmaps on public pages only; read at build time |
 
 ## Where things are
 
