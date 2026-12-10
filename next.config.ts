@@ -22,14 +22,19 @@ const securityHeaders = [
 // still blocks plugin content, foreign frames, <base> hijacking, forms posting
 // elsewhere, and any request to another origin, which is where injected markup
 // would send stolen data. If a third-party script or embed is added later
-// (analytics, chat widget), its origin must be added here.
+// (chat widget), its origin must be added here. Google Analytics
+// (components/Analytics.tsx) is the one allowed today, per Google's CSP guide:
+// gtag.js from googletagmanager.com, hits to *.google-analytics.com.
+const GA_SCRIPT = "https://www.googletagmanager.com";
+const GA_HITS = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${GA_SCRIPT}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${GA_HITS}`,
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${GA_HITS}${isDev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

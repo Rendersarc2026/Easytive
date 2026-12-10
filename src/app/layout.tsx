@@ -4,6 +4,7 @@ import "./globals.css";
 import "./site.css";
 import { SHARE_IMAGE, SITE_LANGUAGE, SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { Analytics } from "@/components/Analytics";
 
 const playfair = Playfair_Display({
   variable: "--font-playfair",
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <WhatsAppButton />
       </body>
+      <Analytics />
     </html>
   );
 }
