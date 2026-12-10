@@ -24,6 +24,7 @@ npm run dev
 | `CRON_SECRET` | Bearer token for the daily `/api/cron/db-ping` |
 | `SITE_URL` | Optional. Public address for canonical links, sitemap and share cards (defaults to the Vercel production domain) |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. `content` value of the Search Console / Bing Webmaster Tools HTML-tag verification |
+| `INDEXNOW_KEY` | Optional. 8–128 letters, digits or dashes (e.g. `openssl rand -hex 16`). Journal saves are then pushed to Bing and other IndexNow engines; the key is served at `/indexnow-key.txt` |
 
 ## Where things are
 

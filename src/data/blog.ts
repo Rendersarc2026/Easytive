@@ -270,24 +270,28 @@ async function freeSlug(title: string, id: number): Promise<string> {
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-/** Adds a complete post and returns its id. */
-export async function createPost(input: PostInput & { coverKey: string }): Promise<number> {
+/** Adds a complete post and returns its slug. */
+export async function createPost(input: PostInput & { coverKey: string }): Promise<string> {
   const user = await requireUser();
   const slug = await freeSlug(input.title, 0);
-  const [row] = await db()<{ id: string }[]>`
+  const [row] = await db()<{ slug: string }[]>`
     insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on, body, review_note, cover_key, cover_alt, updated_by)
     values (${slug}, ${input.title}, ${input.subtitle}, ${input.subtitleNote}, ${input.tag}, ${input.author}, ${input.authorQualifications}, ${input.authorRegistration}, ${input.authorPhotoKey ?? null}, ${input.publishedOn}, ${input.body.join("\n\n")}, ${input.reviewNote}, ${input.coverKey}, ${input.title}, ${user.id})
-    returning id
+    returning slug
   `;
-  return Number(row.id);
+  return row.slug;
 }
 
-/** Saves a post. Returns false if the post is gone (deleted meanwhile). */
-export async function updatePost(id: number, input: PostInput): Promise<boolean> {
+/**
+ * Saves a post. Returns its slug and the one it had before (they differ when
+ * the title changed), or null if the post is gone (deleted meanwhile).
+ */
+export async function updatePost(id: number, input: PostInput): Promise<{ slug: string; oldSlug: string } | null> {
   const user = await requireUser();
   const slug = input.title ? await freeSlug(input.title, id) : null;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(input.publishedOn) ? input.publishedOn : null;
-  const [row] = await db()`
+  const [row] = await db()<{ slug: string; oldSlug: string }[]>`
+    with old as (select slug from easytive.blog_posts where id = ${id} and is_active)
     update easytive.blog_posts p set
       slug = ${slug},
       title = ${input.title},
@@ -306,9 +310,9 @@ export async function updatePost(id: number, input: PostInput): Promise<boolean>
       updated_at = now(),
       updated_by = ${user.id}
     where p.id = ${id} and p.is_active
-    returning p.id
+    returning p.slug, (select slug from old) as "oldSlug"
   `;
-  return Boolean(row);
+  return row ?? null;
 }
 
 /** True if the post already has a cover image. */
@@ -317,14 +321,19 @@ export async function hasCover(id: number): Promise<boolean> {
   return Boolean(row);
 }
 
-/** Soft-deletes a post: it disappears from the blog and the admin, but the row and its cover stay. */
-export async function deletePost(id: number): Promise<void> {
+/**
+ * Soft-deletes a post: it disappears from the blog and the admin, but the row
+ * and its cover stay. Returns the slug it had, or null if it was already gone.
+ */
+export async function deletePost(id: number): Promise<string | null> {
   const user = await requireUser();
-  await db()`
+  const [row] = await db()<{ slug: string }[]>`
     update easytive.blog_posts
     set is_active = false, updated_at = now(), updated_by = ${user.id}
     where id = ${id} and is_active
+    returning slug
   `;
+  return row?.slug ?? null;
 }
 
 /** When the blog last changed, and who changed it. For the dashboard. */

@@ -2,7 +2,8 @@
 
 // Blog post mutations for the admin. Each one verifies the session, writes
 // to easytive.blog_posts (src/data/blog.ts), and expires the "blog" cache tag
-// so the blog and this admin show the change immediately.
+// so the blog and this admin show the change immediately. Changed addresses
+// are then reported to Bing and other IndexNow engines (lib/indexnow.ts).
 //
 // Rows are addressed by their database id (a hidden `id` field). A post's
 // cover changes only when a new file is uploaded (`upload`), and the author's
@@ -14,6 +15,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPost, deletePost, hasCover, textToBody, updatePost } from "@/data/blog";
 import { requireUser } from "@/lib/auth";
+import { pingIndexNow } from "@/lib/indexnow";
 import { uploadImage, UploadError } from "@/lib/media";
 import { hit, limitKey } from "@/lib/rate-limit";
 
@@ -85,8 +87,9 @@ export async function createArticle(fd: FormData) {
   const coverKey = await uploadedKey(fd, user.id);
   if (!coverKey) redirect(`${PAGE}?error=post-missing`);
   const authorPhotoKey = await uploadedKey(fd, user.id, "authorPhoto");
-  await createPost({ ...input, coverKey, authorPhotoKey });
+  const slug = await createPost({ ...input, coverKey, authorPhotoKey });
   updateTag("blog");
+  pingIndexNow([`/journal/${slug}`, "/journal", "/"]);
 }
 
 export async function saveArticle(fd: FormData) {
@@ -97,14 +100,17 @@ export async function saveArticle(fd: FormData) {
   if (!complete(input) || (!sentFile(fd) && !(await hasCover(id)))) redirect(`${PAGE}?error=post-missing`);
   const coverKey = await uploadedKey(fd, user.id);
   const authorPhotoKey = await uploadedKey(fd, user.id, "authorPhoto");
-  await updatePost(id, { ...input, coverKey, authorPhotoKey, removeAuthorPhoto: fd.get("removeAuthorPhoto") === "on" });
+  const saved = await updatePost(id, { ...input, coverKey, authorPhotoKey, removeAuthorPhoto: fd.get("removeAuthorPhoto") === "on" });
   updateTag("blog");
+  // A new title moves the post to a new slug, so the old address is reported too (now a 404).
+  if (saved) pingIndexNow([`/journal/${saved.slug}`, `/journal/${saved.oldSlug}`, "/journal", "/"]);
 }
 
 export async function deleteArticle(fd: FormData) {
   await requireUser();
   const id = postId(fd);
   if (!id) return;
-  await deletePost(id);
+  const slug = await deletePost(id);
   updateTag("blog");
+  if (slug) pingIndexNow([`/journal/${slug}`, "/journal", "/"]);
 }
