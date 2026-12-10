@@ -18,8 +18,12 @@ export const SITE_DESCRIPTION =
 /** Language of the site's content (html lang, schema.org inLanguage). Readers are in India. */
 export const SITE_LANGUAGE = "en-IN";
 
-/** Share card for pages without a picture of their own (public/og.png, 1200×630). */
-export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Easytive logo" };
+/**
+ * Share card for pages without a picture of their own (public/og-logo.png, 1200×630).
+ * Give the file a new name whenever the picture changes: WhatsApp, Facebook and
+ * others cache share images by URL and would keep showing the old one.
+ */
+export const SHARE_IMAGE = { url: "/og-logo.png", width: 1200, height: 630, alt: "Easytive logo" };
 
 /**
  * A stored photo resized for share cards. The originals can be several MB,
