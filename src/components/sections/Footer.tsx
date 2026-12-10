@@ -7,6 +7,11 @@ import { socials } from "@/data/site";
 import { HomeLink } from "@/components/HomeLink";
 import { SocialIcon } from "@/components/icons";
 
+// The Easy Letter sign-up. Hidden until sign-ups are really stored (the form
+// only shows a "preview" note); flip to true once it saves emails, and update
+// the privacy policy (app/privacy) to match.
+const SHOW_NEWSLETTER = false;
+
 export function Footer() {
   const [note, setNote] = useState("");
   return (
@@ -25,6 +30,7 @@ export function Footer() {
               ))}
             </ul>
           </div>
+          {SHOW_NEWSLETTER && (
           <div className="fnews" id="letter">
             <h2>The Easy Letter</h2>
             <p>One short email a fortnight on bladder health, hydration and habits.</p>
@@ -46,6 +52,7 @@ export function Footer() {
               {note}
             </div>
           </div>
+          )}
         </div>
         <div className="fine">
           <p>
@@ -55,6 +62,7 @@ export function Footer() {
             starting any supplement. In case of an emergency, seek immediate medical attention.
           </p>
           <div className="flegal">
+            <Link href="/contact">Contact us</Link>
             <Link href="/privacy">Privacy policy</Link>
             <Link href="/terms">Terms and conditions</Link>
             <span>© 2026 <HomeLink /></span>

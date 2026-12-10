@@ -10,7 +10,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { Footer } from "@/components/sections/Footer";
 import { getPostBySlug, getPublicPage, getPublishedSlugs, type PublishedPost } from "@/data/blog";
 import { breadcrumb, journalRef, publisher, schemaGraph } from "@/lib/schema";
-import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_NAME } from "@/lib/site";
+import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_LANGUAGE, SITE_NAME } from "@/lib/site";
 import { PostCard } from "../post-card";
 
 // Article page: grey title block over the photo on the left (sticky on desktop),
@@ -90,7 +90,7 @@ function articleJsonLd(a: PublishedPost) {
     dateModified: a.updatedAt,
     author,
     articleSection: a.tag || undefined,
-    inLanguage: "en",
+    inLanguage: SITE_LANGUAGE,
     isPartOf: journalRef,
     publisher,
   };
@@ -126,12 +126,19 @@ function withBold(text: string) {
   return text.split(/\*([^*\n]+)\*/).map((part, i) => (i % 2 ? <strong key={i}>{linkBrand(part)}</strong> : <Fragment key={i}>{linkBrand(part)}</Fragment>));
 }
 
+const sameTopic = (p: PublishedPost, a: PublishedPost) => !!a.tag && p.tag.trim().toLowerCase() === a.tag.trim().toLowerCase();
+
 async function Article({ params }: { params: PageProps<"/journal/[slug]">["params"] }) {
   const a = await findArticle((await params).slug);
   if (!a) notFound();
 
   const { body, reviewNote } = splitReview(a);
-  const others = (await getPublicPage(null)).posts.filter((p) => p.slug !== a.slug).slice(0, 2);
+  // Read next: articles on the same topic (tag) first, then the latest.
+  // Stable sort, so each group stays newest first.
+  const others = (await getPublicPage(null)).posts
+    .filter((p) => p.slug !== a.slug)
+    .sort((x, y) => Number(sameTopic(y, a)) - Number(sameTopic(x, a)))
+    .slice(0, 2);
 
   // Last word in italics, like the site's other headings ("you *today*?").
   const cut = a.title.lastIndexOf(" ");

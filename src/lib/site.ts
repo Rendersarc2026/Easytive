@@ -13,7 +13,10 @@ export const SITE_META_DESCRIPTION =
 
 /** Full brand description, for the Organization structured data. */
 export const SITE_DESCRIPTION =
-  "Easytive is a science-led health brand committed to expanding the possibilities of everyday life. We bring together global health research and the expertise of doctors and scientists to develop thoughtful care that helps people live beyond the limitations of their health.";
+  "Easytive is a science-led health brand committed to expanding the possibilities of everyday life. We bring together global health research and the expertise of doctors and scientists to develop thoughtful care, starting with urinary wellness.";
+
+/** Language of the site's content (html lang, schema.org inLanguage). Readers are in India. */
+export const SITE_LANGUAGE = "en-IN";
 
 /** Share card for pages without a picture of their own (public/og.png, 1200×630). */
 export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Easytive logo" };

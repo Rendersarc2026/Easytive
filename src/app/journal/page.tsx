@@ -5,7 +5,7 @@ import { Footer } from "@/components/sections/Footer";
 import { InfiniteMore } from "@/components/InfiniteMore";
 import { getPublicPage, PAGE_SIZE, type PublishedPost } from "@/data/blog";
 import { breadcrumb, journalRef, publisher, schemaGraph, websiteRef } from "@/lib/schema";
-import { absoluteUrl, jsonLd, siteOpenGraph } from "@/lib/site";
+import { absoluteUrl, jsonLd, SITE_LANGUAGE, siteOpenGraph } from "@/lib/site";
 import { loadMorePostsAction } from "./load-more";
 import { PostCard } from "./post-card";
 
@@ -27,7 +27,7 @@ function journalJsonLd(posts: PublishedPost[]) {
     {
       ...journalRef,
       description: DESCRIPTION,
-      inLanguage: "en",
+      inLanguage: SITE_LANGUAGE,
       isPartOf: websiteRef,
       publisher,
       blogPost: posts.map((p) => ({

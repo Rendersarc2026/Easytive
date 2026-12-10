@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./site.css";
-import { SHARE_IMAGE, SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
+import { SHARE_IMAGE, SITE_LANGUAGE, SITE_META_DESCRIPTION, SITE_NAME, SITE_URL, siteOpenGraph } from "@/lib/site";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 
 const playfair = Playfair_Display({
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${playfair.variable} antialiased`}>
+    <html lang={SITE_LANGUAGE} data-scroll-behavior="smooth" className={`${playfair.variable} antialiased`}>
       <body className="min-h-screen">
         {children}
         <WhatsAppButton />

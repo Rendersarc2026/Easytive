@@ -1,19 +1,25 @@
 import type { MetadataRoute } from "next";
 import { getSitemapPosts } from "@/data/blog";
-import { legalComplete } from "@/data/site";
+import { ABOUT_COPY_UPDATED, legalComplete } from "@/data/site";
+import { getAboutSavedAt } from "@/data/store";
 import { absoluteUrl } from "@/lib/site";
+
+const newest = (dates: (string | undefined)[]) => dates.reduce<string | undefined>((max, d) => (d && (!max || d > max) ? d : max), undefined);
 
 // /sitemap.xml: the public pages plus every published article. Follows the
 // blog cache, so a new post shows up here when the admin saves it. An
 // article's lastmod is its last save, so edits get recrawled.
+// The home page lists the latest articles, so it changes when they do; About
+// changes with its copy in data/site.ts or its saved section, whichever is newer.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const posts = await getSitemapPosts();
-  const latest = posts.reduce<string | undefined>((max, p) => (!max || p.updatedAt > max ? p.updatedAt : max), undefined);
+  const [posts, aboutSaved] = await Promise.all([getSitemapPosts(), getAboutSavedAt()]);
+  const latest = newest(posts.map((p) => p.updatedAt));
 
   return [
-    { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
-    { url: absoluteUrl("/about"), changeFrequency: "monthly", priority: 0.8 },
+    { url: absoluteUrl("/"), lastModified: latest, changeFrequency: "weekly", priority: 1 },
+    { url: absoluteUrl("/about"), lastModified: newest([ABOUT_COPY_UPDATED, aboutSaved]), changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteUrl("/journal"), lastModified: latest, changeFrequency: "weekly", priority: 0.8 },
+    { url: absoluteUrl("/contact"), changeFrequency: "yearly", priority: 0.5 },
     ...(legalComplete ? ["/privacy", "/terms"] : []).map((path) => ({
       url: absoluteUrl(path),
       changeFrequency: "yearly" as const,

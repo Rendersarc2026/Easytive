@@ -46,8 +46,9 @@ function siteDataOf(o: Overrides): SiteData {
     about: {
       ...aboutCopy,
       ...(o.about ?? {}),
-      story: o.about?.story ?? [...aboutCopy.story],
-      principles: o.about?.principles ?? aboutCopy.principles.map((p) => ({ ...p })),
+      // Blank entries (left over from an earlier editor) would render as empty cards.
+      story: (o.about?.story ?? aboutCopy.story).filter((p) => p.trim()),
+      principles: (o.about?.principles ?? aboutCopy.principles).filter((p) => p.title?.trim() || p.body?.trim()).map((p) => ({ ...p })),
     },
     doctors: (o.doctors ?? defaultDoctors).map((d: Doctor) => ({
       name: d.name,
@@ -64,4 +65,16 @@ export async function getSiteData(): Promise<SiteData> {
   cacheLife("hours");
   cacheTag("site-content");
   return siteDataOf(await readOverrides());
+}
+
+/** When the saved About section was last edited (ISO), or undefined if there is none. For the sitemap. */
+export async function getAboutSavedAt(): Promise<string | undefined> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("site-content");
+  const [row] = await db()<{ updated_at: string }[]>`
+    select to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at
+    from easytive.site_content where is_active and key = 'about'
+  `;
+  return row?.updated_at;
 }

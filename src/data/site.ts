@@ -14,6 +14,8 @@ export const prelaunchNav: { label: string; href: string }[] = [
 // Easytive Support business number, digits only with country code (+91 90481 18666).
 export const whatsapp = {
   number: "919048118666",
+  /** The same number as people write it (Contact page). */
+  display: "+91 90481 18666",
   message: "Hi Easytive, I have a question.",
 };
 
@@ -22,10 +24,8 @@ export const whatsapp = {
 // 1280×720 for wide screens, 1080×1344 for phones and portrait screens (the wide
 // cut would crop its headline there). Muted, ~8s, looped.
 // `poster` is each video's first frame, shown until it starts playing.
-// `line` is the home page's h1, given to screen readers and search (not shown).
 
 export const heroVideo = {
-  line: "Easytive",
   desktop: {
     src: "/media/uploads/2026/09335fcd-bd75-41a4-8d99-de9b6664d554.mp4",
     poster: "/media/uploads/2026/b9f2d2da-1939-4799-813a-59dec2678cc6.jpg",
@@ -40,6 +40,15 @@ export const heroVideo = {
 export const HERO_MOBILE_QUERY = "(max-width: 760px), (orientation: portrait)";
 /** Every screen HERO_MOBILE_QUERY doesn't match. */
 export const HERO_DESKTOP_QUERY = "(min-width: 760.02px) and (orientation: landscape)";
+
+// ---- Home intro (under the hero) -------------------------------------------------
+// The page's visible h1 and the line under it, from the developer brief, word for word.
+// The "What is Easytive?" body is the About intro until the content writer's text arrives.
+export const homeIntro = {
+  heading: "Easytive: science-led health care for a bigger life",
+  line: "Guided by doctors and scientists, we turn global health research into everyday care, starting with urinary wellness.",
+  whatHeading: "What is Easytive?",
+};
 
 // ---- Medical advisory board ------------------------------------------------
 // PLACEHOLDER: names, roles and photos. Silhouettes until real headshots arrive.
@@ -84,6 +93,9 @@ export type AboutCopy = {
   teamHeading: string;
   teamSub: string;
 };
+
+/** When the About copy above last changed (YYYY-MM-DD), for the sitemap. Bump it with the copy. */
+export const ABOUT_COPY_UPDATED = "2026-11-30";
 
 export const aboutCopy: AboutCopy = {
   eyebrow: "About Easytive",

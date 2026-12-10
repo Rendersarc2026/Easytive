@@ -92,6 +92,9 @@ export function slugify(title: string): string {
   );
 }
 
+/** House style is "Dr" without a dot ("Dr. Venya Sharma" → "Dr Venya Sharma"). */
+const houseTitle = (name: string) => name.replace(/^Dr\.\s*/, "Dr ");
+
 function toPost(r: BlogPostRow): BlogPost {
   return {
     id: Number(r.id),
@@ -100,7 +103,7 @@ function toPost(r: BlogPostRow): BlogPost {
     subtitle: r.subtitle,
     subtitleNote: r.subtitle_note,
     tag: r.tag,
-    author: r.author,
+    author: houseTitle(r.author),
     authorQualifications: r.author_qualifications,
     authorRegistration: r.author_registration,
     authorPhoto: r.author_photo_key ? `/media/${r.author_photo_key}` : null,
@@ -118,7 +121,7 @@ export type PublishedPost = BlogPost & { slug: string };
 
 /** How many posts a list shows at first, and loads on each scroll. */
 export const PAGE_SIZE = 9;
-const MAX_PAGE = 90;
+export const MAX_PAGE = 90;
 
 // Lists page by the last post seen (keyset paging), not by an offset, so
 // page 12 is as quick as page 1. A cursor is that post's sort key:

@@ -6,7 +6,7 @@ import { Board } from "@/components/sections/Board";
 import { Footer } from "@/components/sections/Footer";
 import { getSiteData } from "@/data/store";
 import { breadcrumb, organization, schemaGraph, websiteRef } from "@/lib/schema";
-import { absoluteUrl, jsonLd, siteOpenGraph } from "@/lib/site";
+import { absoluteUrl, jsonLd, SITE_LANGUAGE, siteOpenGraph } from "@/lib/site";
 
 // About page. All copy is editable in the admin (About us); the defaults in
 // data/site.ts follow the "About Easytive" brief word for word.
@@ -30,7 +30,7 @@ const structuredData = schemaGraph(
     url: absoluteUrl("/about"),
     name: TITLE,
     description: DESCRIPTION,
-    inLanguage: "en",
+    inLanguage: SITE_LANGUAGE,
     isPartOf: websiteRef,
     mainEntity: organization,
   },
