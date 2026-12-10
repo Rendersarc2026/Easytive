@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <WhatsAppButton />
       </body>
-      <Analytics />
+      <Analytics siteUrl={SITE_URL} />
     </html>
   );
 }
