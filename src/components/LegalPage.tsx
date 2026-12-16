@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Header } from "@/components/Header";
-import { HomeLink, linkBrand } from "@/components/HomeLink";
+import { HomeLink } from "@/components/HomeLink";
 import { Footer } from "@/components/sections/Footer";
-import { legal } from "@/data/site";
+import { legal, whatsapp } from "@/data/site";
 
 // Shared layout for /privacy and /terms: title, last-updated date, then the sections.
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -28,9 +28,7 @@ export function LegalContact() {
     <p>
       <HomeLink />
       <br />
-      {linkBrand(legal.company)}
-      <br />
-      {linkBrand(legal.address)}
+      Contact: <a href={`tel:+${whatsapp.number}`}>{whatsapp.display}</a>
       <br />
       Email: <a href={`mailto:${legal.email}`}>{legal.email}</a>
     </p>
