@@ -69,6 +69,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 ### 4. Media & Storage
 - Storage is private. Uploaded objects use keys of the form `uploads/<year>/<uuid>.<ext>` (`src/lib/media-path.ts`) and are served exclusively via `/media/[...key]` with `Range` (`206`) pass-through and immutable 1-year caching.
 - `uploadImage` (`src/lib/media.ts`) enforces `<= 4 MB` (`serverActions.bodySizeLimit` is `5mb`), sniffs magic bytes (JPEG, PNG, WebP, AVIF), and re-encodes with `sharp` to strip EXIF/GPS/XMP metadata.
+- `next/image` uses a custom loader (`src/lib/image-loader.ts`): photos are resized by `/media/<key>?w=<width>` (widths in `src/lib/media-path.ts`) and cached by the CDN, because Vercel's image optimiser has a quota and returns 402 once it is spent. Give images from `public/` the `unoptimized` prop.
 - Never overwrite or delete bucket objects on post edit/delete so soft-deleted posts remain restorable.
 
 ### 5. Security Headers & CSP

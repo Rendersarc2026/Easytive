@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SCREEN_WIDTHS, THUMB_WIDTHS } from "./src/lib/media-path";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -51,6 +52,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Don't advertise the framework in a response header.
   poweredByHeader: false,
+  // Photos are resized by the /media route, not Vercel's metered optimiser (see src/lib/image-loader.ts).
+  images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: SCREEN_WIDTHS, imageSizes: THUMB_WIDTHS },
   experimental: {
     agentUpgrade: "security",
     // Admin forms can carry one image upload (capped at 4 MB in src/lib/media.ts).

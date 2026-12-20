@@ -29,7 +29,7 @@ export const SHARE_IMAGE = { url: "/og-logo.png", width: 1200, height: 630, alt:
  * A stored photo resized for share cards. The originals can be several MB,
  * which WhatsApp and others refuse to preview.
  */
-export const shareImageUrl = (mediaPath: string) => `/_next/image?url=${encodeURIComponent(mediaPath)}&w=1200&q=75`;
+export const shareImageUrl = (mediaPath: string) => `${mediaPath}?w=1200&f=jpg`;
 
 /**
  * Open Graph defaults. A page that sets its own `openGraph` replaces the layout's

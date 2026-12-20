@@ -19,7 +19,7 @@ export function Footer() {
       <div className="wrap">
         <div className="ftop solo">
           <div className="fbrand">
-            <Image src="/easytive-logo.png" alt="Easytive" width={3202} height={700} sizes="120px" />
+            <Image src="/easytive-logo.png" alt="Easytive" width={3202} height={700} unoptimized />
             <ul className="fsocial" aria-label="Easytive on social media">
               {socials.map((s) => (
                 <li key={s.name}>

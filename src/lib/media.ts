@@ -120,6 +120,16 @@ export async function uploadImage(file: File): Promise<string> {
   return key;
 }
 
+/**
+ * A smaller copy of a stored photo, for the /media route: WebP for pages, or JPEG
+ * for share cards, which not every app can show as WebP. Never enlarged.
+ */
+export async function resizeImage(bytes: ArrayBuffer, width: number, format: "webp" | "jpg"): Promise<Uint8Array<ArrayBuffer>> {
+  const img = sharp(bytes, { limitInputPixels: MAX_PIXELS }).resize({ width, withoutEnlargement: true });
+  const out = format === "jpg" ? img.flatten({ background: "#fff" }).jpeg({ quality: 75, mozjpeg: true }) : img.webp({ quality: 75 });
+  return new Uint8Array(await out.toBuffer());
+}
+
 /** Fetch a stored object (for the /media route). `range` is passed on so videos can stream. */
 export async function getObject(key: string, range?: string | null): Promise<Response> {
   const { client, objectUrl } = config();
