@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# photos and videos for local development (MEDIA_DIR)
+/.local-media
+
+# store API (server/)
+/server/node_modules
+/server/dist
+/server/src/generated

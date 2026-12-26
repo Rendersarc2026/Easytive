@@ -5,12 +5,16 @@
 // bucket with the same credentials. Keys are random and objects are never
 // overwritten, so those responses can be cached forever.
 //
+// With MEDIA_DIR set (local development), files live in that folder and the
+// bucket is never contacted: see media-local.ts.
+//
 // Blog posts store the object key ("uploads/2026/<uuid>.jpg"); pages show it
 // at /media/<key>.
 
 import { randomUUID } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import sharp from "sharp";
+import { getLocal, putLocal } from "./media-local";
 export { mediaKey } from "./media-path";
 
 /** Largest accepted upload. Vercel rejects request bodies over 4.5 MB. */
@@ -107,6 +111,10 @@ export async function uploadImage(file: File): Promise<string> {
   const bytes = await stripMetadata(raw, ext);
 
   const key = `uploads/${new Date().getUTCFullYear()}/${randomUUID()}.${ext}`;
+  if (process.env.MEDIA_DIR) {
+    await putLocal(process.env.MEDIA_DIR, key, bytes);
+    return key;
+  }
   const { client, objectUrl } = config();
   const res = await client.fetch(objectUrl(key), {
     method: "PUT",
@@ -132,6 +140,7 @@ export async function resizeImage(bytes: ArrayBuffer, width: number, format: "we
 
 /** Fetch a stored object (for the /media route). `range` is passed on so videos can stream. */
 export async function getObject(key: string, range?: string | null): Promise<Response> {
+  if (process.env.MEDIA_DIR) return getLocal(process.env.MEDIA_DIR, key, range);
   const { client, objectUrl } = config();
   return client.fetch(objectUrl(key), { method: "GET", headers: range ? { Range: range } : undefined });
 }

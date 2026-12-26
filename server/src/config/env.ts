@@ -1,0 +1,34 @@
+import path from "node:path";
+import { z } from "zod";
+import { assertLocalDatabase } from "./local-database.js";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // Loopback only: visitors come in through the Next.js rewrite, never directly.
+  HOST: z.string().min(1).default("127.0.0.1"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+  DATABASE_URL: z.string().min(1),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`Invalid environment (see server/.env.example):\n${problems.join("\n")}`);
+  }
+  assertLocalDatabase(result.data.DATABASE_URL);
+  return result.data;
+}
+
+/** Reads server/.env if present. Variables already in the environment win. */
+export function loadEnvFile(): void {
+  try {
+    process.loadEnvFile(path.join(import.meta.dirname, "../../.env"));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+}

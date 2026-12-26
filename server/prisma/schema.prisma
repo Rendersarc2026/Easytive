@@ -1,0 +1,29 @@
+// The store's tables. Prisma owns the `shop` schema and nothing else: the
+// `easytive` schema (admin accounts, journal) stays under db/migrations.
+//
+// Every table: @@schema("shop"), an is_active flag (soft delete only), and in
+// its migration `enable row level security`. test/database.test.ts checks that.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["shop"]
+}
+
+/// Store rules an admin can change without a release (delivery charge, cash on
+/// delivery, returns). A missing row means "use the default in code".
+model StoreSetting {
+  key       String   @id
+  value     Json
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("store_setting")
+  @@schema("shop")
+}

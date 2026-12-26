@@ -32,9 +32,20 @@ npm run db:migrate                  # Apply db/migrations/*.sql in order
 npm run admin:user -- <email>       # Create admin or issue 72h temp password
 npm run admin:unblock [-- <target>] # List or clear IP blocks / account locks
 node scripts/upload-media.mjs <f>…  # Upload static media (e.g. hero mp4/jpg)
+npm run import:live                 # Local only: copy the live journal, photos and hero videos (replaces local edits)
 ```
 
-Always run `npx tsc --noEmit && npm run lint` after code changes.
+Always run `npx tsc --noEmit && npm run lint` after code changes, and `npm test` (unit tests in `src/lib` and `scripts`).
+
+Store API (`server/`, own `package.json`; run `npm --prefix server ci` first):
+
+```bash
+npm run api dev                     # Start the API on 127.0.0.1:4000 (reads server/.env)
+npm run api test                    # Tests, against the local easytive_test database
+npm run api typecheck               # Typecheck the API (the root tsc skips server/)
+npm run api db:generate             # Regenerate the Prisma client (git-ignored) after a schema change or fresh install
+npm run api db:migrate              # Create and apply a Prisma migration on easytive_dev
+```
 
 ## Repository Map
 
@@ -44,6 +55,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).
 - `src/lib/` — `db.ts`, `auth.ts`, `session.ts`, `password.ts`, `rate-limit.ts`, `login-guard.ts`, `media.ts`, `media-path.ts`, `site.ts`.
 - `db/migrations/` — Sequential SQL migrations (`0001`–`0011`) for the private `easytive` schema.
+- `server/` — Store API: Express 5, Zod, Prisma 7 (see "Store API" below). Plan and history: `docs/ecommerce-development-plan.md`, `docs/ecommerce-changelog.md`.
 - `scripts/` — Operational CLI scripts (`migrate.mjs`, `admin-user.mjs`, `unblock.mjs`, `upload-media.mjs`).
 
 ## Critical Conventions & Guardrails
@@ -70,8 +82,17 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 - Storage is private. Uploaded objects use keys of the form `uploads/<year>/<uuid>.<ext>` (`src/lib/media-path.ts`) and are served exclusively via `/media/[...key]` with `Range` (`206`) pass-through and immutable 1-year caching.
 - `uploadImage` (`src/lib/media.ts`) enforces `<= 4 MB` (`serverActions.bodySizeLimit` is `5mb`), sniffs magic bytes (JPEG, PNG, WebP, AVIF), and re-encodes with `sharp` to strip EXIF/GPS/XMP metadata.
 - `next/image` uses a custom loader (`src/lib/image-loader.ts`): photos are resized by `/media/<key>?w=<width>` (widths in `src/lib/media-path.ts`) and cached by the CDN, because Vercel's image optimiser has a quota and returns 402 once it is spent. Give images from `public/` the `unoptimized` prop.
+- With `MEDIA_DIR` set (local development only), files are read from and saved to that folder instead of the bucket (`src/lib/media-local.ts`). Never set it on Vercel.
 - Never overwrite or delete bucket objects on post edit/delete so soft-deleted posts remain restorable.
 
 ### 5. Security Headers & CSP
 - `next.config.ts` applies a strict CSP (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`). If adding third-party scripts, images, fonts, or API calls (`connect-src`), update the CSP intentionally.
 - Never read or expose secrets from `.env`. Keep `src/lib/password.ts` free of app/Next.js imports so `scripts/admin-user.mjs` can import it directly.
+
+### 6. Store API (`server/`)
+- **Local databases only.** `assertLocalDatabase` refuses anything but `easytive_dev` / `easytive_test` on this machine. Call it in any new entry point (seed, worker). Never loosen it before Phase 7.
+- The store is off unless `SHOP_ENABLED=true` (`src/lib/shop.ts`). With it off, the public site must not change. With it on, `/api/v1/*` is forwarded to the API.
+- Write every route with `endpoint({ params, query, body }, handler)` (`src/middleware/validate.ts`). It rejects unknown top-level fields; use `z.strictObject` for nested ones.
+- Throw `ApiError(status, code, message)` for errors the visitor should see. Anything else is logged and returned as a plain 500.
+- Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
+- Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.

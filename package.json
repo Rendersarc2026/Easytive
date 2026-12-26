@@ -10,9 +10,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
+    "api": "npm --prefix server run",
     "db:migrate": "node scripts/migrate.mjs",
     "admin:user": "node scripts/admin-user.mjs",
-    "admin:unblock": "node scripts/unblock.mjs"
+    "admin:unblock": "node scripts/unblock.mjs",
+    "import:live": "node scripts/import-live.mjs"
   },
   "dependencies": {
     "@microsoft/clarity": "1.0.2",

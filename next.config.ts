@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { SCREEN_WIDTHS, THUMB_WIDTHS } from "./src/lib/media-path";
+import { apiRewrites } from "./src/lib/shop";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -73,6 +74,10 @@ const nextConfig: NextConfig = {
       { source: "/blog", destination: "/journal", permanent: true },
       { source: "/blog/:path+", destination: "/journal/:path+", permanent: true },
     ];
+  },
+  // The store API, only while SHOP_ENABLED=true.
+  async rewrites() {
+    return apiRewrites(process.env);
   },
   async headers() {
     return [
