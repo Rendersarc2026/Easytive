@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { SHOP_ENABLED } from "@/lib/shop";
 
 // Sidebar links with the current section highlighted.
 type NavLink = { href: string; label: string };
@@ -10,6 +11,7 @@ type NavLink = { href: string; label: string };
 const contentLinks: NavLink[] = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/blog", label: "Journal" },
+  ...(SHOP_ENABLED ? [{ href: "/admin/products", label: "Products" }] : []),
 ];
 
 // The links on their own, with no active section when the pathname is unknown.

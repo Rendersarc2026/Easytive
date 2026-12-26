@@ -24,7 +24,7 @@ Website for **Easytive**, a urinary wellness supplement brand. The `main` branch
 ## Commands
 
 ```bash
-npm run dev                         # Start Next.js dev server (Turbopack)
+npm run dev                         # Start Next.js dev server (Turbopack). SHOP_ENABLED=true in .env.development.local turns the store on for it only
 npm run build                       # Production build
 npm run lint                        # ESLint (includes custom admin-guard rule)
 npx tsc --noEmit                    # Typecheck (no test suite is configured)
@@ -44,6 +44,7 @@ npm run api dev                     # Start the API on 127.0.0.1:4000 (reads ser
 npm run api test                    # Tests, against the local easytive_test database
 npm run api typecheck               # Typecheck the API (the root tsc skips server/)
 npm run api db:generate             # Regenerate the Prisma client (git-ignored) after a schema change or fresh install
+npm run api db:seed                 # Add the five sample products (local only; safe to repeat)
 npm run api db:migrate              # Create and apply a Prisma migration on easytive_dev
 ```
 
@@ -94,5 +95,9 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - The store is off unless `SHOP_ENABLED=true` (`src/lib/shop.ts`). With it off, the public site must not change. With it on, `/api/v1/*` is forwarded to the API.
 - Write every route with `endpoint({ params, query, body }, handler)` (`src/middleware/validate.ts`). It rejects unknown top-level fields; use `z.strictObject` for nested ones.
 - Throw `ApiError(status, code, message)` for errors the visitor should see. Anything else is logged and returned as a plain 500.
+- Products reach the site through `src/data/shop.ts` (cached, tag `catalogue`) and the admin through `src/data/shop-admin.ts` (session token as Bearer). Any change to products or stock must call `updateTag("catalogue")`.
+- Store pages live in `src/app/(store)`; add each new address to `STORE_PAGES` in `src/lib/shop.ts`. Browser code reads the bag, account and saved products with `useShop()` (`src/lib/shop-client.ts`).
+- Shopper routes go on the `shop` router in `server/src/app.ts` (refuses requests from other websites, reads the cookies). Use `customerOf(res)` where an account is needed. Emails land in `server/.outbox/`.
+- Every store page needs its own `if (!SHOP_ENABLED) notFound()`; the layout's check alone still lets the build call the API.
 - Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
 - Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.

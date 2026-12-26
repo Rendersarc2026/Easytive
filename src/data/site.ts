@@ -3,9 +3,12 @@
 // PLACEHOLDER: the doctors are sample copy. Replace with verified Easytive
 // content before launch.
 
-// Pre-launch header: Home, About us and the journal, nothing else.
+import { SHOP_ENABLED } from "../lib/shop.ts";
+
+// Pre-launch header (plus Shop, once the store is on): Home, About us and the journal, nothing else.
 export const prelaunchNav: { label: string; href: string }[] = [
   { label: "Home", href: "/" },
+  ...(SHOP_ENABLED ? [{ label: "Shop", href: "/shop" }] : []),
   { label: "About us", href: "/about" },
   { label: "Journals", href: "/journal" },
 ];

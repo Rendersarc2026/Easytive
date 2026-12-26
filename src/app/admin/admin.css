@@ -1430,3 +1430,186 @@ html:has(.a-shell[data-menu="open"]) {
   font-size: 24px;
   font-weight: 500;
 }
+
+/* ---- Products (products/) --------------------------------------------------------- */
+
+.pa-tablewrap {
+  overflow-x: auto;
+}
+
+.pa-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.pa-table th,
+.pa-table td {
+  padding: 14px 12px 14px 0;
+  border-bottom: 1px solid #e4e3df;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.pa-table thead th {
+  color: #7a7168;
+  font-size: 13px;
+}
+
+.pa-table tbody th a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pa-table small {
+  margin-left: 8px;
+  color: #6b4a0c;
+}
+
+.pa-line {
+  display: grid;
+  grid-template-columns: 1fr 6rem 9.5rem;
+  gap: 12px;
+}
+
+.pa-count.ok {
+  color: #2c5a34;
+}
+
+.pa-count.low {
+  color: #8a4b08;
+}
+
+.pa-count.out {
+  color: #b3402e;
+}
+
+.pa-alert {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #fdf3ec;
+  color: #7a3517;
+  font-size: 14.5px;
+}
+
+.pa-alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.pa-stock {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+}
+
+.pa-stock + .pa-stock {
+  border-top: 1px solid #e4e3df;
+}
+
+.pa-stock h3 {
+  margin: 0;
+  font-family: var(--a-sans);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pa-stock h3 .pa-count {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+/* Fields side by side keep their own height when only one has a hint. */
+.pa-legal .a-field,
+.a-grid2 .a-field {
+  align-content: start;
+}
+
+.bp-head + .a-cards,
+.bp-head + .pa-alert,
+.bp-head + .pa-tablewrap {
+  margin-top: 18px;
+}
+
+.pa-saved {
+  color: #2c5a34;
+  font-size: 14px;
+}
+
+.pa-packs {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid #e4e3df;
+  border-radius: 10px;
+}
+
+.pa-packs legend {
+  padding: 0 6px;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.pa-pack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.pa-pack + .pa-pack {
+  padding-top: 12px;
+  border-top: 1px solid #e4e3df;
+}
+
+.pa-pack label {
+  display: grid;
+  gap: 5px;
+}
+
+.pa-legal {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.pa-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 10px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-photos li {
+  display: grid;
+  gap: 8px;
+}
+
+.pa-photos img {
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.pa-history {
+  margin-top: 8px;
+}
+
+.pa-history summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+@media (min-width: 901px) {
+  .pa-stock .a-grid3 {
+    grid-template-columns: 1fr 2fr 2fr;
+  }
+}

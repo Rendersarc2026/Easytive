@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { SCREEN_WIDTHS, THUMB_WIDTHS } from "./src/lib/media-path";
-import { apiRewrites } from "./src/lib/shop";
+import { shopEnabled, shopRewrites } from "./src/lib/shop";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -48,6 +48,8 @@ const csp = [
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Written into the build so browser code knows too (src/lib/shop.ts).
+  env: { NEXT_PUBLIC_SHOP_ENABLED: String(shopEnabled(process.env)) },
   partialPrefetching: true,
   // Hide the floating "N" dev-tools badge (the black circle in the corner during dev).
   devIndicators: false,
@@ -75,9 +77,9 @@ const nextConfig: NextConfig = {
       { source: "/blog/:path+", destination: "/journal/:path+", permanent: true },
     ];
   },
-  // The store API, only while SHOP_ENABLED=true.
+  // The store API while SHOP_ENABLED=true; a plain 404 for /shop while it is off.
   async rewrites() {
-    return apiRewrites(process.env);
+    return shopRewrites(process.env);
   },
   async headers() {
     return [

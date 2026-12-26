@@ -1,4 +1,5 @@
-import { rateLimit } from "express-rate-limit";
+import type { Request } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ApiError } from "./errors.js";
 
 /**
@@ -13,5 +14,22 @@ export const rateLimiter = (perMinute: number) =>
     legacyHeaders: false,
     handler: () => {
       throw new ApiError(429, "rate_limited", "Too many requests. Please wait a minute and try again.");
+    },
+  });
+
+type Attempts = { windowMs: number; limit: number; failuresOnly?: boolean; /** Default: the client's address. Null is not counted. */ key?: (req: Request) => string | null };
+
+/** For routes worth guessing at: signing in, links by email. In memory too, so a restart forgives. */
+export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, key = (req) => ipKeyGenerator(req.ip ?? "") }: Attempts) =>
+  rateLimit({
+    windowMs,
+    limit,
+    skipSuccessfulRequests: failuresOnly,
+    standardHeaders: false,
+    legacyHeaders: false,
+    skip: (req) => key(req) === null,
+    keyGenerator: (req) => key(req) ?? "",
+    handler: () => {
+      throw new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a while and try again.");
     },
   });

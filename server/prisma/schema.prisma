@@ -27,3 +27,237 @@ model StoreSetting {
   @@map("store_setting")
   @@schema("shop")
 }
+
+model Category {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  slug      String    @unique
+  name      String
+  position  Int       @default(0)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  products  Product[]
+
+  @@map("category")
+  @@schema("shop")
+}
+
+model Product {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  /// Address in the shop. Set once, so links survive a rename.
+  slug            String           @unique
+  name            String
+  /// One line under the name ("Urinary Tract Support").
+  descriptor      String           @default("")
+  description     String           @default("")
+  categoryId      String           @map("category_id") @db.Uuid
+  /// [{ name, dose }]; dose is "" until the client confirms it.
+  ingredients     Json             @default("[]")
+  directions      String           @default("")
+  warnings        String           @default("")
+  /// [{ question, answer }]
+  faqs            Json             @default("[]")
+  /// Legal pack details. Null until supplied: there is no safe default.
+  hsnCode         String?          @map("hsn_code")
+  gstPercent      Int?             @map("gst_percent")
+  fssaiLicence    String?          @map("fssai_licence")
+  manufacturer    String           @default("")
+  countryOfOrigin String           @default("") @map("country_of_origin")
+  shelfLife       String           @default("") @map("shelf_life")
+  isLive          Boolean          @default(false) @map("is_live")
+  /// Placeholder content. Must be false everywhere before launch.
+  isSample        Boolean          @default(false) @map("is_sample")
+  position        Int              @default(0)
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// easytive.admin_users.id. No foreign key: that schema is not Prisma's.
+  updatedBy       String?          @map("updated_by") @db.Uuid
+  category        Category         @relation(fields: [categoryId], references: [id])
+  variants        ProductVariant[]
+  images          ProductImage[]
+  wishlistItems   WishlistItem[]
+
+  @@index([categoryId])
+  @@map("product")
+  @@schema("shop")
+}
+
+/// One pack size of a product: what is priced, stocked and sold.
+model ProductVariant {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  productId   String          @map("product_id") @db.Uuid
+  sku         String          @unique
+  name        String
+  pricePaise  Int             @map("price_paise")
+  mrpPaise    Int             @map("mrp_paise")
+  weightGrams Int?            @map("weight_grams")
+  /// Only ever changed together with a StockMovement.
+  stock       Int             @default(0)
+  lowStockAt  Int             @default(10) @map("low_stock_at")
+  position    Int             @default(0)
+  isActive    Boolean         @default(true) @map("is_active")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  product     Product         @relation(fields: [productId], references: [id])
+  movements   StockMovement[]
+  cartItems   CartItem[]
+
+  @@index([productId])
+  @@map("product_variant")
+  @@schema("shop")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  /// Storage key, served by the site at /media/<key>.
+  mediaKey  String   @map("media_key")
+  alt       String   @default("")
+  position  Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@map("product_image")
+  @@schema("shop")
+}
+
+/// Every stock change: how many, why and who. Rows are never edited.
+model StockMovement {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  variantId  String         @map("variant_id") @db.Uuid
+  delta      Int
+  stockAfter Int            @map("stock_after")
+  reason     String
+  note       String         @default("")
+  actorId    String?        @map("actor_id") @db.Uuid
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, createdAt(sort: Desc)])
+  @@map("stock_movement")
+  @@schema("shop")
+}
+
+model Customer {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  /// Lower case. Proven: a row is only made from a link sent to this address.
+  email            String            @unique
+  name             String
+  passwordHash     String            @map("password_hash")
+  defaultAddressId String?           @unique @map("default_address_id") @db.Uuid
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  defaultAddress   Address?          @relation("default", fields: [defaultAddressId], references: [id])
+  addresses        Address[]         @relation("owner")
+  sessions         CustomerSession[]
+  cart             Cart?
+  wishlist         WishlistItem[]
+
+  @@map("customer")
+  @@schema("shop")
+}
+
+/// Only the token's SHA-256 is kept, so a leaked table signs nobody in.
+model CustomerSession {
+  tokenHash  Bytes    @id @map("token_hash")
+  customerId String   @map("customer_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  isActive   Boolean  @default(true) @map("is_active")
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+  @@map("customer_session")
+  @@schema("shop")
+}
+
+/// A one-use link for choosing a password, for a new account or a forgotten one.
+model EmailLink {
+  tokenHash Bytes     @id @map("token_hash")
+  email     String
+  purpose   String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  isActive  Boolean   @default(true) @map("is_active")
+
+  @@index([email])
+  @@map("email_link")
+  @@schema("shop")
+}
+
+model Address {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  fullName   String    @map("full_name")
+  /// Ten digits, without +91.
+  phone      String
+  line1      String
+  line2      String    @default("")
+  city       String
+  /// GST state code (src/shared/states.ts); it decides the tax split on an invoice.
+  stateCode  String    @map("state_code")
+  pincode    String
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer   Customer  @relation("owner", fields: [customerId], references: [id])
+  defaultFor Customer? @relation("default")
+
+  @@index([customerId])
+  @@map("address")
+  @@schema("shop")
+}
+
+/// A guest's bag is found by its cookie's token, a customer's by the customer.
+model Cart {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  tokenHash  Bytes?     @unique @map("token_hash")
+  customerId String?    @unique @map("customer_id") @db.Uuid
+  isActive   Boolean    @default(true) @map("is_active")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer   Customer?  @relation(fields: [customerId], references: [id])
+  items      CartItem[]
+
+  @@map("cart")
+  @@schema("shop")
+}
+
+/// No prices here: the bag always shows today's.
+model CartItem {
+  cartId    String         @map("cart_id") @db.Uuid
+  variantId String         @map("variant_id") @db.Uuid
+  quantity  Int
+  isActive  Boolean        @default(true) @map("is_active")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cart      Cart           @relation(fields: [cartId], references: [id])
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@id([cartId, variantId])
+  @@index([variantId])
+  @@map("cart_item")
+  @@schema("shop")
+}
+
+model WishlistItem {
+  customerId String   @map("customer_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  customer   Customer @relation(fields: [customerId], references: [id])
+  product    Product  @relation(fields: [productId], references: [id])
+
+  @@id([customerId, productId])
+  @@index([productId])
+  @@map("wishlist_item")
+  @@schema("shop")
+}

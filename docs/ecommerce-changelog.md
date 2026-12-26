@@ -6,6 +6,69 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 27 December 2026: Phases 1 and 2 checked again
+
+**Added:** the admin's product page lists recent stock changes, with the reason, note and who made them. They were saved before, but could not be seen.
+
+**Fixed**
+- If saved products could not be moved into a new account, the password page showed an error although the account was made. It now carries on, and the device keeps its copy.
+- The home page, in development only, says so when the store API is not running.
+
+**Changed:** `.env.development.local` (not in git) turns the shop on for `npm run dev` on this computer. Builds keep it off.
+
+**Checked:** 116 API tests, 26 site tests, lint, typechecks, builds with the shop on and off. Browser run of search, sort, categories, forgotten password, falling stock, API failure, addresses, saved products and stock history. Automatic accessibility scan (WCAG 2.2 AA rules) of 9 pages found nothing; Phase 6 still needs a check by hand.
+
+## 27 December 2026: Phase 2, bag, saved products and accounts
+
+**Changed**
+- Bag for guests and customers, kept in the database for 90 days after the last addition. At most 10 of a pack and never more than the stock. `/bag` shows progress to free delivery (from Rs. 999, a setting).
+- Saved products at `/saved`: on the device for guests, in the account for customers.
+- Accounts at `/account`: sign up, sign in, new password, name, saved addresses.
+- On sign-in, a guest's bag and saved products are added to the account's.
+- Account, Saved and Bag links in the header, only with the shop on.
+
+**Decided**
+- Signing up asks for an email address only; the password is chosen from the emailed link. So an address is always proven, and the site never reveals who has an account.
+- Emails are written to `server/.outbox/` until a sender is chosen (Phase 5).
+- Analytics and session recording do not start on account and bag pages.
+
+**Checked**
+- 114 API tests (37 new), 26 site tests, lint, both typechecks, builds with the shop on and off.
+- Browser run on `easytive_test`: a guest's bag survived a restart of the API, the site and the browser, then merged on sign-in. Sign-up by link, used link, wrong password, bad PIN code, sign out and in, and phone width all behave.
+- Shop off: same visible pages as before the store work; every store address gives the normal 404 page.
+
+**Open**
+- [ ] Checkout (Phase 3): the bag's button says "Checkout opens soon".
+- [ ] Sign-in limits are counted in memory, so restarting the API resets them. Fine for one process; more than one needs a shared store.
+- [ ] Old guest bags and used links are never cleared. Add a clean-up job with the Phase 3 worker.
+
+## 27 December 2026: Phase 1, catalogue and shop pages
+
+**Changed**
+- API: products, packs, categories, photos and a stock history, with public read routes and admin routes. The admin's session is checked by the API on every call.
+- Site, shop on: `/shop` with categories, search and sort; a page for each product; shop sections on the home page; "Shop" in the menu; real products in the sitemap.
+- Admin: products, packs and prices, photos, stock changes with a reason, low-stock list, dashboard tile.
+- Five sample products (`npm run api db:seed`; safe to run again). They carry a notice and are hidden from search engines.
+
+**Checked**
+- 77 API tests, 26 site tests, lint, both typechecks, and builds with the shop on and off.
+- Shop off: about, contact, privacy, terms, admin sign-in, robots.txt and the `/shop` and API 404 pages have the same visible HTML as before the store work. The home page contains no shop content.
+- Browser run of the admin on `easytive_test`: refused price keeps the typed text, create, stock in and out, second pack, photo, shop updated at once, delete, signed-out redirect, phone width. No browser errors.
+
+**Found and fixed while checking**
+- With the shop off, the build failed when the API was not running. It no longer asks the API.
+- With the shop off, `/shop` gave an empty page until JavaScript ran. It now gives the normal 404 page.
+- The stock form allowed "new stock received" on a removal. The reason now decides whether stock goes up or down.
+
+**Different from the plan**
+- Products without a photo show a drawn jar: the client's jar picture is not on this computer.
+- The button says "Ordering opens soon" until the bag exists (Phase 2).
+- The design's reviews, press names, doctors, customer numbers, doses and delivery promises are left out until Easytive confirms them.
+
+**Open**
+- [ ] From Easytive: product photos, final names and prices, doses, directions, HSN codes, GST rates, FSSAI licence and manufacturer. "Kidney Stone", "UTI" and "Prostate" name conditions; ask a food-law adviser before selling supplements under those names.
+- [ ] With the shop on, the API must be running during `npm run build`.
+
 ## 26 December 2026: live content for local work
 
 **Changed**

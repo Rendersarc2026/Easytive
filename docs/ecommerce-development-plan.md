@@ -1,7 +1,7 @@
 # Easytive store: development plan
 
 26 December 2026 · branch `abin/ecommerce` · worktree `/home/abin/Desktop/work/Easytive-shop`
-Status: **approved 26 December 2026. Phase 0 done; Phase 1 next.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
+Status: **approved 26 December 2026. Phases 0 to 2 done; Phase 3 next.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
 
 Sources: `Easytive-Timeline.pdf` (16 Dec 2026), `Easytive Delay Tracker.xlsx`, design branch `abin/future-update`, the product image, and the code on `main`.
 

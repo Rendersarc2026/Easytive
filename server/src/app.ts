@@ -4,13 +4,23 @@ import type { Logger } from "pino";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db.js";
 import { requestLogger } from "./logger.js";
+import { requireAdmin } from "./middleware/admin-session.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { rateLimiter } from "./middleware/rate-limit.js";
+import { sameSiteOnly } from "./middleware/same-site.js";
+import { readShopper, shopCookies } from "./middleware/shopper.js";
+import { accountRoutes, authRoutes } from "./modules/accounts/accounts.routes.js";
+import { addressRoutes } from "./modules/addresses/addresses.js";
+import { cartRoutes } from "./modules/cart/cart.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import { meRoutes } from "./modules/me/me.js";
+import { adminProductRoutes, productRoutes } from "./modules/products/products.routes.js";
+import { wishlistRoutes } from "./modules/wishlist/wishlist.js";
+import { emailToFiles, type SendEmail } from "./providers/email.js";
 
-type Dependencies = { env: Env; db: Db; logger: Logger };
+type Dependencies = { env: Env; db: Db; logger: Logger; email?: SendEmail };
 
-export function createApp({ env, db, logger }: Dependencies): Express {
+export function createApp({ env, db, logger, email = emailToFiles(logger) }: Dependencies): Express {
   const app = express();
   // Only a proxy on this machine (Next.js, later the web server) may say who the visitor is.
   app.set("trust proxy", "loopback");
@@ -26,6 +36,20 @@ export function createApp({ env, db, logger }: Dependencies): Express {
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api/v1/health", healthRoutes(db));
+  app.use("/api/v1/products", productRoutes(db));
+  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db));
+
+  // Everything below acts for whoever the shop's cookies say is visiting.
+  const cookies = shopCookies(env.NODE_ENV === "production");
+  const shop = express.Router();
+  shop.use(sameSiteOnly(env.SITE_URL), readShopper(db, cookies));
+  shop.use("/me", meRoutes(db));
+  shop.use("/cart", cartRoutes(db, cookies));
+  shop.use("/wishlist", wishlistRoutes(db));
+  shop.use("/auth", authRoutes({ db, cookies, send: email, siteUrl: env.SITE_URL }));
+  shop.use("/account", accountRoutes(db));
+  shop.use("/addresses", addressRoutes(db));
+  app.use("/api/v1", shop);
 
   app.use(notFound);
   app.use(errorHandler);

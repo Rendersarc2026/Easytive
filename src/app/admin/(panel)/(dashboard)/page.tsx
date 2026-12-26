@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getPostCounts, lastBlogEdit } from "@/data/blog";
+import { listProducts, stockAlerts } from "@/data/shop-admin";
 import { requireUser } from "@/lib/auth";
+import { SHOP_ENABLED } from "@/lib/shop";
 
 // Dashboard: the blog tile (what's in it, when it was last changed, a link to
 // the public page) plus the signed-in account.
@@ -10,7 +12,8 @@ const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sh
 export default async function DashboardPage() {
   const user = await requireUser();
   const [counts, blogEdit] = await Promise.all([getPostCounts(), lastBlogEdit()]);
-
+  const products = SHOP_ENABLED ? await listProducts() : [];
+  const alerts = stockAlerts(products);
 
   const tiles = [
     {
@@ -20,6 +23,17 @@ export default async function DashboardPage() {
       line: blogEdit ? `Last edited ${when(blogEdit.at)}${blogEdit.email ? ` by ${blogEdit.email}` : ""}` : "No posts yet",
       view: "/journal",
     },
+    ...(SHOP_ENABLED
+      ? [
+          {
+            href: "/admin/products",
+            title: "Products",
+            stat: `${products.length} ${products.length === 1 ? "product" : "products"}`,
+            line: alerts.length ? `Restock: ${alerts.map((a) => `${a.product} (${a.stock} left)`).join(", ")}` : "Stock is fine",
+            view: "/shop",
+          },
+        ]
+      : []),
   ];
 
   return (

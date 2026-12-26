@@ -1,0 +1,188 @@
+import type { Db } from "../../db.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { ApiError } from "../../middleware/errors.js";
+import type { ProductBody, STOCK_REASONS } from "./products.schema.js";
+
+type Tx = Prisma.TransactionClient;
+
+const parts = {
+  category: { select: { slug: true, name: true } },
+  variants: { where: { isActive: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
+  images: { where: { isActive: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
+} satisfies Prisma.ProductInclude;
+type ProductRow = Prisma.ProductGetPayload<{ include: typeof parts }>;
+
+const order = [{ position: "asc" }, { id: "asc" }] satisfies Prisma.ProductOrderByWithRelationInput[];
+const notFound = (what: string) => new ApiError(404, "not_found", `${what} not found.`);
+
+// ---- What the shop sees --------------------------------------------------------
+
+type Availability = "in_stock" | "low" | "sold_out";
+export const availability = (v: { stock: number; lowStockAt: number }): Availability => (v.stock === 0 ? "sold_out" : v.stock <= v.lowStockAt ? "low" : "in_stock");
+
+/** Only what a visitor may know: no stock counts, drafts or internal fields. */
+function toPublic(p: ProductRow) {
+  const variants = p.variants.map((v) => ({ id: v.id, sku: v.sku, name: v.name, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, availability: availability(v) }));
+  const best = (["in_stock", "low", "sold_out"] as const).find((a) => variants.some((v) => v.availability === a)) ?? "sold_out";
+  return {
+    slug: p.slug,
+    name: p.name,
+    descriptor: p.descriptor,
+    description: p.description,
+    category: p.category,
+    ingredients: p.ingredients as ProductBody["ingredients"],
+    directions: p.directions,
+    warnings: p.warnings,
+    faqs: p.faqs as ProductBody["faqs"],
+    hsnCode: p.hsnCode,
+    fssaiLicence: p.fssaiLicence,
+    manufacturer: p.manufacturer,
+    countryOfOrigin: p.countryOfOrigin,
+    shelfLife: p.shelfLife,
+    isSample: p.isSample,
+    updatedAt: p.updatedAt,
+    availability: best,
+    variants,
+    images: p.images.map((i) => ({ src: `/media/${i.mediaKey}`, alt: i.alt || p.name })),
+  };
+}
+
+const live = { isActive: true, isLive: true } satisfies Prisma.ProductWhereInput;
+
+export async function listPublic(db: Db) {
+  return (await db.product.findMany({ where: live, include: parts, orderBy: order })).map(toPublic);
+}
+
+export async function getPublic(db: Db, slug: string) {
+  const product = await db.product.findFirst({ where: { ...live, slug }, include: parts });
+  if (!product) throw notFound("Product");
+  return toPublic(product);
+}
+
+// ---- Admin ---------------------------------------------------------------------
+
+export const listAll = (db: Db) => db.product.findMany({ where: { isActive: true }, include: parts, orderBy: order });
+
+export async function getOne(db: Db | Tx, id: string): Promise<ProductRow> {
+  const product = await db.product.findFirst({ where: { id, isActive: true }, include: parts });
+  if (!product) throw notFound("Product");
+  return product;
+}
+
+const slugify = (name: string) =>
+  name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "product";
+
+/** "name", else "name-2", "name-3"… Deleted products keep theirs, so an old link never shows something else. */
+async function freeSlug(tx: Tx, name: string): Promise<string> {
+  const base = slugify(name);
+  const taken = new Set((await tx.product.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map((p) => p.slug));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
+/** Categories are made by typing a new name on a product. */
+async function categoryId(tx: Tx, name: string): Promise<string> {
+  const slug = slugify(name);
+  const { id } = await tx.category.upsert({ where: { slug }, create: { slug, name }, update: { isActive: true }, select: { id: true } });
+  return id;
+}
+
+async function checkSkus(tx: Tx, variants: ProductBody["variants"]): Promise<void> {
+  const owners = await tx.productVariant.findMany({ where: { sku: { in: variants.map((v) => v.sku) } }, select: { id: true, sku: true } });
+  const clash = owners.find((o) => variants.find((v) => v.sku === o.sku)?.id !== o.id);
+  if (clash) throw new ApiError(409, "sku_taken", `The SKU ${clash.sku} is already used, perhaps by a deleted pack.`);
+}
+
+/** The product's own columns: packs and category are saved separately. */
+function fields(body: ProductBody) {
+  const { variants, category, ...columns } = body;
+  void variants;
+  void category;
+  return columns;
+}
+
+export async function createProduct(db: Db, body: ProductBody, actorId: string) {
+  return db.$transaction(async (tx) => {
+    if (body.variants.some((v) => v.id)) throw new ApiError(400, "unknown_pack", "A new product cannot contain an existing pack.");
+    await checkSkus(tx, body.variants);
+    const { id } = await tx.product.create({
+      data: {
+        ...fields(body),
+        slug: await freeSlug(tx, body.name),
+        categoryId: await categoryId(tx, body.category),
+        updatedBy: actorId,
+        variants: { create: body.variants.map((v, position) => ({ ...v, position })) },
+      },
+    });
+    return getOne(tx, id);
+  });
+}
+
+export async function updateProduct(db: Db, id: string, body: ProductBody, actorId: string) {
+  return db.$transaction(async (tx) => {
+    const current = await getOne(tx, id);
+    const mine = new Set(current.variants.map((v) => v.id));
+    if (body.variants.some((v) => v.id && !mine.has(v.id))) throw new ApiError(400, "unknown_pack", "That pack does not belong to this product.");
+    await checkSkus(tx, body.variants);
+
+    const kept = body.variants.flatMap((v) => v.id ?? []);
+    await tx.productVariant.updateMany({ where: { productId: id, isActive: true, id: { notIn: kept } }, data: { isActive: false } });
+    for (const [position, { id: variantId, ...data }] of body.variants.entries()) {
+      if (variantId) await tx.productVariant.update({ where: { id: variantId }, data: { ...data, position } });
+      else await tx.productVariant.create({ data: { ...data, position, productId: id } });
+    }
+    await tx.product.update({ where: { id }, data: { ...fields(body), categoryId: await categoryId(tx, body.category), updatedBy: actorId } });
+    return getOne(tx, id);
+  });
+}
+
+export async function deleteProduct(db: Db, id: string, actorId: string): Promise<void> {
+  const { count } = await db.product.updateMany({ where: { id, isActive: true }, data: { isActive: false, updatedBy: actorId } });
+  if (!count) throw notFound("Product");
+}
+
+export async function addImage(db: Db, productId: string, image: { mediaKey: string; alt: string }) {
+  await getOne(db, productId);
+  const position = await db.productImage.count({ where: { productId } });
+  return db.productImage.create({ data: { ...image, productId, position }, select: { id: true, mediaKey: true, alt: true } });
+}
+
+export async function deleteImage(db: Db, id: string): Promise<void> {
+  const { count } = await db.productImage.updateMany({ where: { id, isActive: true }, data: { isActive: false } });
+  if (!count) throw notFound("Photo");
+}
+
+type StockChange = { delta: number; reason: (typeof STOCK_REASONS)[number]; note: string };
+
+/** Adds (or, with a negative delta, removes) stock and records it. Never goes below zero, however many run at once. */
+export async function changeStock(db: Db, variantId: string, { delta, reason, note }: StockChange, actorId: string): Promise<number> {
+  return db.$transaction(async (tx) => {
+    // The check and the change are one statement, so nothing can slip in between.
+    const { count } = await tx.productVariant.updateMany({
+      where: { id: variantId, isActive: true, stock: { gte: Math.max(0, -delta) } },
+      data: { stock: { increment: delta } },
+    });
+    const variant = await tx.productVariant.findFirst({ where: { id: variantId, isActive: true }, select: { stock: true } });
+    if (!variant) throw notFound("Pack");
+    if (!count) throw new ApiError(409, "not_enough_stock", `Only ${variant.stock} in stock.`);
+    await tx.stockMovement.create({ data: { variantId, delta, stockAfter: variant.stock, reason, note, actorId } });
+    return variant.stock;
+  });
+}
+
+type Movement = { id: string; pack: string; delta: number; stockAfter: number; reason: string; note: string; createdAt: Date; by: string | null };
+
+/** The latest stock changes to a product's packs, deleted packs included. */
+export async function listStockChanges(db: Db, productId: string): Promise<Movement[]> {
+  await getOne(db, productId);
+  return db.$queryRaw<Movement[]>`
+    select m.id::text, v.name as pack, m.delta, m.stock_after as "stockAfter", m.reason, m.note, m.created_at as "createdAt", u.email as by
+    from shop.stock_movement m
+    join shop.product_variant v on v.id = m.variant_id
+    left join easytive.admin_users u on u.id = m.actor_id
+    where v.product_id = ${productId}::uuid and m.is_active
+    order by m.created_at desc, m.id desc
+    limit 50`;
+}

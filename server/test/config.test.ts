@@ -42,6 +42,7 @@ describe("parseEnv", () => {
       PORT: 4000,
       LOG_LEVEL: "info",
       RATE_LIMIT_PER_MINUTE: 300,
+      SITE_URL: "http://localhost:3000",
       DATABASE_URL: LOCAL,
     });
   });

@@ -1,15 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { prelaunchNav } from "@/data/site";
+import { SHOP_ENABLED } from "@/lib/shop";
 import { Logo } from "./Logo";
+
+// Written out in full so that, with the store off, the build drops its code.
+const ShopLinks = process.env.NEXT_PUBLIC_SHOP_ENABLED === "true" ? dynamic(() => import("./shop/ShopLinks")) : null;
+const menu = SHOP_ENABLED ? [...prelaunchNav, { label: "Saved", href: "/saved" }, { label: "Account", href: "/account" }] : prelaunchNav;
 
 // Pre-launch header: a sticky white bar with the links on the left and the
 // wordmark in the middle. On small screens the links fold into a dropdown.
-// (The full-site header, with the announcement bar and bag, lives on the
-// abin/future-update branch.)
+// With the store on, account, saved and bag links sit on the right.
 export function Header() {
   const [lined, setLined] = useState(false);
   const [open, setOpen] = useState(false);
@@ -68,10 +73,11 @@ export function Header() {
         <Link className="logo" href="/">
           <Logo title="Easytive home" />
         </Link>
+        {ShopLinks && <ShopLinks />}
       </div>
       {open && (
         <nav className="slim-drop" id="slim-menu" aria-label="Menu">
-          {prelaunchNav.map((n) => link(n, () => setOpen(false)))}
+          {menu.map((n) => link(n, () => setOpen(false)))}
         </nav>
       )}
     </header>
