@@ -14,7 +14,9 @@ const text = async (url) => {
   return res.text();
 };
 
-const pages = [...(await text(`${SITE}/sitemap.xml`)).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const pages = [...(await text(`${SITE}/sitemap.xml`)).matchAll(/<loc>([^<]+)<\/loc>/g)]
+  .map((m) => m[1])
+  .filter((url) => url.startsWith(SITE)); // the Arabic pages on easytive.ae show the same photos
 const photos = new Set();
 const queries = new Set(); // every "?w=…" the pages use
 let failed = 0;

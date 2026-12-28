@@ -7,42 +7,47 @@ import { linkBrand } from "@/components/HomeLink";
 import { Header } from "@/components/Header";
 import { Arrow } from "@/components/icons";
 import { PageLoader } from "@/components/PageLoader";
+import { PostCard } from "@/components/PostCard";
 import { Footer } from "@/components/sections/Footer";
 import { getPostBySlug, getPublicPage, getPublishedSlugs, type PublishedPost } from "@/data/blog";
 import { breadcrumb, journalRef, publisher, schemaGraph } from "@/lib/schema";
-import { absoluteUrl, excerpt, jsonLd, SHARE_IMAGE, shareImageUrl, SITE_LANGUAGE, SITE_NAME } from "@/lib/site";
-import { PostCard } from "../post-card";
+import type { Dict } from "@/i18n";
+import { type Lang, localePath } from "@/i18n/config";
+import { currentDict, currentLang } from "@/i18n/server";
+import { absoluteUrl, alternates, excerpt, jsonLd, LANGUAGE_TAG, langUrl, SHARE_IMAGE, shareImageUrl, SITE_NAME } from "@/lib/site";
 
 // Article page: grey title block over the photo on the left (sticky on desktop),
 // author + body on the right. Stacks title → photo → text on phones.
 // The slug is URL data, so the article streams inside <Suspense>; the header,
 // footer and a loading spinner show instantly on navigation.
 
-const findArticle = getPostBySlug;
-
 // Cache Components needs at least one param at build time, even if the admin
 // has removed every article (that page then 404s).
 export async function generateStaticParams() {
-  const slugs = await getPublishedSlugs();
+  const slugs = await getPublishedSlugs(await currentLang());
   return slugs.length ? slugs.map((slug) => ({ slug })) : [{ slug: "article" }];
 }
 
-export async function generateMetadata({ params }: PageProps<"/journal/[slug]">): Promise<Metadata> {
-  const a = await findArticle((await params).slug);
+export async function generateMetadata({ params }: PageProps<"/[lang]/journal/[slug]">): Promise<Metadata> {
+  const { lang, t } = await currentDict();
+  const a = await getPostBySlug(lang, (await params).slug);
   if (!a) return {};
+  if (lang === "ar" && !a.hasArabic) return { title: t.journal.untranslatedTitle, robots: { index: false, follow: true } };
+  const path = `/journal/${a.slug}`;
   const description = a.body[0] ? excerpt(a.body[0]) : undefined;
   const images = a.cover ? [{ url: shareImageUrl(a.cover), alt: a.coverAlt || a.title }] : [SHARE_IMAGE];
   return {
     title: a.title,
     description,
-    alternates: { canonical: `/journal/${a.slug}` },
+    alternates: alternates(lang, path, { arabic: a.hasArabic }),
     authors: a.author ? [{ name: a.author }] : undefined,
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
       title: a.title,
       description,
-      url: `/journal/${a.slug}`,
+      locale: lang === "ar" ? "ar_AE" : undefined,
+      url: langUrl(lang, path),
       publishedTime: a.publishedOn || undefined,
       modifiedTime: a.updatedAt,
       authors: a.author ? [a.author] : undefined,
@@ -57,15 +62,16 @@ export async function generateMetadata({ params }: PageProps<"/journal/[slug]">)
 // below the separator line, like the Review note field.
 function splitReview(a: PublishedPost): { body: string[]; reviewNote: string } {
   const last = a.body[a.body.length - 1];
-  if (!a.reviewNote && last && /^medically reviewed\b/i.test(last)) return { body: a.body.slice(0, -1), reviewNote: last };
+  if (!a.reviewNote && last && /^(medically reviewed\b|تمت المراجعة الطبية)/i.test(last)) return { body: a.body.slice(0, -1), reviewNote: last };
   return { body: a.body, reviewNote: a.reviewNote };
 }
 
 // BlogPosting structured data: lets search engines show the headline, date,
 // author and photo in results. The breadcrumb (Home › Journal › article)
 // replaces the bare URL under the result.
-function articleJsonLd(a: PublishedPost) {
-  const url = absoluteUrl(`/journal/${a.slug}`);
+function articleJsonLd(lang: Lang, a: PublishedPost) {
+  const url = langUrl(lang, `/journal/${a.slug}`);
+  const journal = journalRef(lang);
   // The author's credentials (E-E-A-T for health content): degrees as the
   // name suffix, registration as the description.
   const author = a.author
@@ -90,17 +96,17 @@ function articleJsonLd(a: PublishedPost) {
     dateModified: a.updatedAt,
     author,
     articleSection: a.tag || undefined,
-    inLanguage: SITE_LANGUAGE,
-    isPartOf: journalRef,
+    inLanguage: LANGUAGE_TAG[lang],
+    isPartOf: journal,
     publisher,
   };
-  const crumbs = breadcrumb({ name: journalRef.name, path: "/journal" }, { name: a.title });
+  const crumbs = breadcrumb(lang, { name: journal.name, path: "/journal" }, { name: a.title });
   // "Medically reviewed by …": the page was reviewed by the author.
   const page = reviewed && author ? { "@type": "MedicalWebPage", "@id": url, url, name: a.title, reviewedBy: author, lastReviewed: a.publishedOn || undefined } : null;
   return page ? schemaGraph(posting, page, crumbs) : schemaGraph(posting, crumbs);
 }
 
-export default function ArticlePage({ params }: PageProps<"/journal/[slug]">) {
+export default function ArticlePage({ params }: PageProps<"/[lang]/journal/[slug]">) {
   return (
     <>
       <Header />
@@ -128,14 +134,33 @@ function withBold(text: string) {
 
 const sameTopic = (p: PublishedPost, a: PublishedPost) => !!a.tag && p.tag.trim().toLowerCase() === a.tag.trim().toLowerCase();
 
-async function Article({ params }: { params: PageProps<"/journal/[slug]">["params"] }) {
-  const a = await findArticle((await params).slug);
+// The Arabic address of an article that is only in English so far.
+function Untranslated({ slug, t }: { slug: string; t: Dict }) {
+  return (
+    <div className="nf nf-text">
+      <h1>{t.journal.untranslatedTitle}</h1>
+      <p>{t.journal.untranslatedText}</p>
+      {/* A plain link through /en, which saves the choice of English (proxy.ts). */}
+      <a className="btn btn-dark" href={`/en/journal/${slug}`} hrefLang="en">
+        {t.journal.readEnglish}
+      </a>
+      <Link className="link" href={localePath("ar", "/journal")}>
+        {t.journal.all} <Arrow />
+      </Link>
+    </div>
+  );
+}
+
+async function Article({ params }: { params: PageProps<"/[lang]/journal/[slug]">["params"] }) {
+  const { lang, t } = await currentDict();
+  const a = await getPostBySlug(lang, (await params).slug);
   if (!a) notFound();
+  if (lang === "ar" && !a.hasArabic) return <Untranslated slug={a.slug} t={t} />;
 
   const { body, reviewNote } = splitReview(a);
   // Read next: articles on the same topic (tag) first, then the latest.
   // Stable sort, so each group stays newest first.
-  const others = (await getPublicPage(null)).posts
+  const others = (await getPublicPage(lang, null)).posts
     .filter((p) => p.slug !== a.slug)
     .sort((x, y) => Number(sameTopic(y, a)) - Number(sameTopic(x, a)))
     .slice(0, 2);
@@ -147,7 +172,7 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
 
   return (
     <article className="article">
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(articleJsonLd(a))} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(articleJsonLd(lang, a))} />
       <div className="art-l">
         <header className="art-head">
           {a.tag && <span className="label">{linkBrand(a.tag)}</span>}
@@ -182,8 +207,17 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
           )}
           <div>
             <b>{linkBrand(a.author)}</b>
-            {a.authorQualifications && <span>{linkBrand(a.authorQualifications)}</span>}
-            {a.authorRegistration && <span>{linkBrand(a.authorRegistration)}</span>}
+            {/* <bdi>: English credentials keep their brackets in order on an Arabic page. */}
+            {a.authorQualifications && (
+              <span>
+                <bdi>{linkBrand(a.authorQualifications)}</bdi>
+              </span>
+            )}
+            {a.authorRegistration && (
+              <span>
+                <bdi>{linkBrand(a.authorRegistration)}</bdi>
+              </span>
+            )}
           </div>
         </div>
         <div className="art-body">
@@ -198,17 +232,17 @@ async function Article({ params }: { params: PageProps<"/journal/[slug]">["param
         {others.length > 0 && (
           <nav className="art-next" aria-labelledby="art-next-title">
             <h2 id="art-next-title" className="label">
-              Read next
+              {t.journal.next}
             </h2>
             <div className="posts">
               {others.map((p) => (
-                <PostCard key={p.slug} post={p} heading="h3" sizes="(min-width: 900px) 22vw, 45vw" />
+                <PostCard key={p.slug} lang={lang} post={p} heading="h3" sizes="(min-width: 900px) 22vw, 45vw" />
               ))}
             </div>
           </nav>
         )}
-        <Link className="link art-back" href="/journal">
-          All articles <Arrow />
+        <Link className="link art-back" href={localePath(lang, "/journal")}>
+          {t.journal.all} <Arrow />
         </Link>
       </div>
     </article>

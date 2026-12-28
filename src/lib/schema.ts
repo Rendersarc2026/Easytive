@@ -1,17 +1,19 @@
 // schema.org building blocks for the pages' JSON-LD. Render with `jsonLd` (lib/site.ts).
 // Only state what the page itself shows; never invent ratings, reviewers or addresses.
 import { businessAddress, legal, listings, socials, whatsapp } from "@/data/site";
-import { absoluteUrl, SITE_DESCRIPTION, SITE_LANGUAGE, SITE_NAME, SITE_URL } from "./site";
+import { getDict } from "@/i18n";
+import type { Lang } from "@/i18n/config";
+import { absoluteUrl, LANGUAGE_TAG, langUrl, SITE_NAME, SITE_URL } from "./site";
 
 const ORGANIZATION_ID = `${SITE_URL}/#organization`;
-const WEBSITE_ID = `${SITE_URL}/#website`;
-const JOURNAL_ID = `${absoluteUrl("/journal")}#blog`;
+
+const logo = { "@type": "ImageObject", url: absoluteUrl("/easytive-logo.png") };
 
 const filledIn = (v: string) => !v.includes("[");
 const addressComplete = Object.values(businessAddress).every(filledIn);
 
-/** The brand in full, for the pages about it (home, about). */
-export const organization = {
+/** The brand in full, for the pages about it (home, about). One organization, described in the page's language. */
+export const organization = (lang: Lang) => ({
   "@type": "Organization",
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
@@ -19,8 +21,8 @@ export const organization = {
   // Placeholders stay out: these must match the directory listings exactly.
   legalName: filledIn(legal.company) ? legal.company : undefined,
   url: SITE_URL,
-  logo: { "@type": "ImageObject", url: absoluteUrl("/easytive-logo.png") },
-  description: SITE_DESCRIPTION,
+  logo,
+  description: getDict(lang).meta.brand,
   areaServed: "IN",
   knowsAbout: ["Urinary wellness", "Urinary tract health", "Bladder health", "Kidney stones", "Hydration"],
   address: addressComplete ? { "@type": "PostalAddress", ...businessAddress } : undefined,
@@ -33,7 +35,7 @@ export const organization = {
     areaServed: "IN",
     availableLanguage: ["en"],
   },
-};
+});
 
 /** The brand in short, as a publisher. Crawlers read one page at a time, so a bare @id isn't enough. */
 export const publisher = {
@@ -41,33 +43,42 @@ export const publisher = {
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
   url: SITE_URL,
-  logo: organization.logo,
+  logo,
 };
 
-export const website = {
+/** The language's home address, without a trailing slash. */
+const siteHome = (lang: Lang) => langUrl(lang, "/").replace(/\/$/, "");
+const websiteId = (lang: Lang) => `${langUrl(lang, "/")}#website`;
+
+export const website = (lang: Lang) => ({
   "@type": "WebSite",
-  "@id": WEBSITE_ID,
+  "@id": websiteId(lang),
   name: SITE_NAME,
   // Other names Google may show as the site name in results.
   alternateName: ["Easytive Health", "easytive.com"],
-  url: SITE_URL,
-  inLanguage: SITE_LANGUAGE,
+  url: siteHome(lang),
+  inLanguage: LANGUAGE_TAG[lang],
   publisher: { "@id": ORGANIZATION_ID },
-};
+});
 
-export const websiteRef = { "@type": "WebSite", "@id": WEBSITE_ID, name: SITE_NAME, url: SITE_URL };
+export const websiteRef = (lang: Lang) => ({ "@type": "WebSite", "@id": websiteId(lang), name: SITE_NAME, url: siteHome(lang) });
 
 /** The Easy Journal, as the parent of its articles. */
-export const journalRef = { "@type": "Blog", "@id": JOURNAL_ID, name: "The Easy Journal", url: absoluteUrl("/journal") };
+export const journalRef = (lang: Lang) => ({
+  "@type": "Blog",
+  "@id": `${langUrl(lang, "/journal")}#blog`,
+  name: getDict(lang).journal.name,
+  url: langUrl(lang, "/journal"),
+});
 
 /** Home › … › this page. The last step is the page itself, so it needs no path. */
-export const breadcrumb = (...steps: { name: string; path?: string }[]) => ({
+export const breadcrumb = (lang: Lang, ...steps: { name: string; path?: string }[]) => ({
   "@type": "BreadcrumbList",
-  itemListElement: [{ name: "Home", path: "/" }, ...steps].map((s, i) => ({
+  itemListElement: [{ name: getDict(lang).header.home, path: "/" }, ...steps].map((s, i) => ({
     "@type": "ListItem",
     position: i + 1,
     name: s.name,
-    item: s.path ? absoluteUrl(s.path) : undefined,
+    item: s.path ? langUrl(lang, s.path) : undefined,
   })),
 });
 

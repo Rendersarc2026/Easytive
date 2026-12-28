@@ -19,7 +19,7 @@ const common = { alt: "", sizes: "100vw" };
 const { props: posterDesktop } = getImageProps({ ...common, src: heroVideo.desktop.poster, width: 1280, height: 720 });
 const { props: posterMobile } = getImageProps({ ...common, src: heroVideo.mobile.poster, width: 1080, height: 1344 });
 
-export function Hero() {
+export function Hero({ link }: { link: { label: string; href: string } }) {
   const video = useRef<HTMLVideoElement>(null);
   const poster = useRef<HTMLImageElement>(null);
 
@@ -79,8 +79,8 @@ export function Hero() {
 
       <div className="hero-copy">
         <div className="ctas">
-          <Link className="btn btn-light" href="/about">
-            About us <Arrow />
+          <Link className="btn btn-light" href={link.href}>
+            {link.label} <Arrow />
           </Link>
         </div>
       </div>

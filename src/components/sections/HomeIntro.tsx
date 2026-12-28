@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { PostCard } from "@/app/journal/post-card";
+import { PostCard } from "@/components/PostCard";
+import { Emphasis } from "@/components/Emphasis";
 import { linkBrand } from "@/components/HomeLink";
 import { Arrow } from "@/components/icons";
 import { getPublicPage } from "@/data/blog";
-import { homeIntro } from "@/data/site";
 import { getSiteData } from "@/data/store";
+import { localePath } from "@/i18n/config";
+import { currentDict } from "@/i18n/server";
 
 /** How many of the latest articles the home page lists: two full rows of the 3-column grid. */
 const HOME_POSTS = 6;
@@ -13,7 +15,9 @@ const HOME_POSTS = 6;
 // About intro, and the latest articles. Gives search engines text and links
 // that the hero video can't.
 export async function HomeIntro() {
-  const [{ about }, { posts }] = await Promise.all([getSiteData(), getPublicPage(null)]);
+  const { lang, t } = await currentDict();
+  const homeIntro = t.home.intro;
+  const [{ about }, { posts }] = await Promise.all([getSiteData(lang), getPublicPage(lang, null)]);
   return (
     <>
       <section className="about-intro home-intro">
@@ -34,15 +38,15 @@ export async function HomeIntro() {
           <div className="wrap">
             <div className="shead">
               <h2 id="home-journal-title">
-                The Easy <em>Journal</em>
+                <Emphasis text={t.journal.heading} />
               </h2>
-              <Link className="link" href="/journal">
-                All articles <Arrow />
+              <Link className="link" href={localePath(lang, "/journal")}>
+                {t.journal.all} <Arrow />
               </Link>
             </div>
             <div className="posts">
               {posts.slice(0, HOME_POSTS).map((p) => (
-                <PostCard key={p.slug} post={p} heading="h3" />
+                <PostCard key={p.slug} lang={lang} post={p} heading="h3" />
               ))}
             </div>
           </div>

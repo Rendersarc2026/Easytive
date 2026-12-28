@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --test 'src/**/*.test.ts'",
     "db:migrate": "node scripts/migrate.mjs",
     "admin:user": "node scripts/admin-user.mjs",
     "admin:unblock": "node scripts/unblock.mjs"

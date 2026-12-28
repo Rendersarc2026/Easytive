@@ -1,24 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeLink, linkBrand } from "@/components/HomeLink";
-import { LegalContact, LegalPage } from "@/components/LegalPage";
-import { legal, legalComplete } from "@/data/site";
-import { siteOpenGraph } from "@/lib/site";
+import { LegalContact } from "@/components/LegalPage";
+import { legal } from "@/data/site";
 
-// Terms for the pre-launch site (no sales yet). Add terms of sale, shipping and
-// refunds when the shop launches.
-export const metadata: Metadata = {
-  title: "Terms and conditions",
-  alternates: { canonical: "/terms" },
-  // Kept out of search results while it still has placeholders (data/site.ts).
-  robots: legalComplete ? undefined : { index: false, follow: true },
-  openGraph: { ...siteOpenGraph, url: "/terms" },
-  description: "The terms that apply when you use easytive.com, including our medical disclaimer, product information and intellectual property.",
-};
-
-export default function TermsPage() {
+// English text of /terms, for the pre-launch site (no sales yet). Add terms of sale,
+// shipping and refunds, here and in terms.ar.tsx, when the shop launches.
+export function TermsEn() {
   return (
-    <LegalPage title="Terms and conditions">
+    <>
       <p>
         These terms apply to your use of <HomeLink /> (<HomeLink>easytive.com</HomeLink>), operated by {linkBrand(legal.company)} (&quot;<HomeLink />&quot;, &quot;we&quot;,
         &quot;us&quot;). By using the site, you agree to them. If you do not agree, please do not use the site.
@@ -99,6 +88,6 @@ export default function TermsPage() {
 
       <h2>12. Contact</h2>
       <LegalContact />
-    </LegalPage>
+    </>
   );
 }

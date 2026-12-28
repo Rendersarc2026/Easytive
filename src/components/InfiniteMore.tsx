@@ -24,10 +24,13 @@ type Props = {
   pageSize: number;
   version?: string;
   className?: string;
-  label?: string;
+  /** Wording of the button and messages. */
+  text?: { more: string; loading: string; failed: string; retry: string };
 };
 
-export function InfiniteMore({ next: first, loadAction: load, pageSize, version, className = "more", label = "posts" }: Props) {
+const POSTS_TEXT = { more: "Show more posts", loading: "Loading posts…", failed: "Couldn’t load more posts.", retry: "Try again" };
+
+export function InfiniteMore({ next: first, loadAction: load, pageSize, version, className = "more", text = POSTS_TEXT }: Props) {
   const [pages, setPages] = useState<ReactNode[]>([]);
   const [next, setNext] = useState(first);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
@@ -92,9 +95,9 @@ export function InfiniteMore({ next: first, loadAction: load, pageSize, version,
         <div ref={sentinel} className={className}>
           {state === "error" ? (
             <>
-              <span>Couldn&rsquo;t load more {label}.</span>
+              <span>{text.failed}</span>
               <button type="button" onClick={() => void loadNext()}>
-                Try again
+                {text.retry}
               </button>
             </>
           ) : (
@@ -102,10 +105,10 @@ export function InfiniteMore({ next: first, loadAction: load, pageSize, version,
               {state === "loading" ? (
                 <>
                   <span className="more-spin" aria-hidden />
-                  Loading {label}…
+                  {text.loading}
                 </>
               ) : (
-                `Show more ${label}`
+                text.more
               )}
             </button>
           )}

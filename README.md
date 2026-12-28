@@ -23,6 +23,7 @@ npm run dev
 | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` | Storage bucket over its S3 API |
 | `CRON_SECRET` | Bearer token for the daily `/api/cron/db-ping` |
 | `SITE_URL` | Public address for canonical links, sitemap and share cards: `https://www.easytive.com` on the server. Optional locally (defaults to `http://localhost:3000`). Read at build time |
+| `SITE_URL_AE` | Optional. Address of the Arabic-first domain, `https://www.easytive.ae`: visitors there get Arabic by default, and search engines are told the Arabic pages live there. Read at build time |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. `content` value of the Search Console / Bing Webmaster Tools HTML-tag verification |
 | `INDEXNOW_KEY` | Optional. 8–128 letters, digits or dashes (e.g. `openssl rand -hex 16`). Journal saves are then pushed to Bing and other IndexNow engines; the key is served at `/indexnow-key.txt` |
 | `NEXT_PUBLIC_GA_ID` | Optional. Google Analytics 4 Measurement ID (`G-…`). Loads GA on public pages only (never `/admin`); read at build time, so redeploy after changing it |

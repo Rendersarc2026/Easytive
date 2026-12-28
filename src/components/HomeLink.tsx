@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import { localePath } from "@/i18n/config";
+import { currentLang } from "@/i18n/server";
 
 /** "Easytive" linked to the home page. A plain <a> by request, so it loads the page in full. */
-export function HomeLink({ children = "Easytive" }: { children?: ReactNode }) {
+export async function HomeLink({ children = "Easytive" }: { children?: ReactNode }) {
+  const home = localePath(await currentLang(), "/");
   return (
-    // eslint-disable-next-line @next/next/no-html-link-for-pages
-    <a className="home-link" href="/">
+    <a className="home-link" href={home}>
       {children}
     </a>
   );
@@ -12,7 +14,7 @@ export function HomeLink({ children = "Easytive" }: { children?: ReactNode }) {
 
 /**
  * Plain text with every "Easytive" / "easytive.com" linked to the home page. For
- * copy from the admin or data/site.ts. Never use it inside another link, and
+ * copy from the admin or the dictionaries. Never use it inside another link, and
  * email addresses and longer names ("EasytiveOfficial") are left alone.
  */
 export function linkBrand(text: string): ReactNode {

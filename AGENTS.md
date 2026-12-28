@@ -27,23 +27,26 @@ Website for **Easytive**, a urinary wellness supplement brand. The `main` branch
 npm run dev                         # Start Next.js dev server (Turbopack)
 npm run build                       # Production build
 npm run lint                        # ESLint (includes custom admin-guard rule)
-npx tsc --noEmit                    # Typecheck (no test suite is configured)
+npx tsc --noEmit                    # Typecheck
+npm test                            # Unit tests (language routing, src/i18n)
 npm run db:migrate                  # Apply db/migrations/*.sql in order
 npm run admin:user -- <email>       # Create admin or issue 72h temp password
 npm run admin:unblock [-- <target>] # List or clear IP blocks / account locks
 node scripts/upload-media.mjs <f>…  # Upload static media (e.g. hero mp4/jpg)
 ```
 
-Always run `npx tsc --noEmit && npm run lint` after code changes.
+Always run `npx tsc --noEmit && npm run lint` after code changes, and `npm test` after changing `src/i18n` or `src/proxy.ts`.
 
 ## Repository Map
 
-- `src/proxy.ts` — Next.js 16 request proxy (replaces `middleware.ts`): checks `/admin/*` session cookie shape, and sets `Cache-Control: private, no-store` + `X-Robots-Tag: noindex, nofollow`.
-- `src/app/` — Public routes (`/`, `/about`, `/journal`, `/journal/[slug]`, `/robots.ts`, `/sitemap.ts`, `/not-found.tsx`), `/media/[...key]/route.ts`, `/api/cron/db-ping/route.ts`, and `/admin/*`.
+- `src/proxy.ts` — Next.js 16 request proxy (replaces `middleware.ts`): picks the language of public pages (rules and tests in `src/i18n/routing.ts`), checks `/admin/*` session cookie shape, and sets `Cache-Control: private, no-store` + `X-Robots-Tag: noindex, nofollow`.
+- `src/app/(site)/[lang]/` — Public pages in both languages (`/`, `/about`, `/contact`, `/journal`, `/journal/[slug]`, legal pages, 404), with their own root layout. `src/app/admin/layout.tsx` is the admin's root layout.
+- `src/i18n/` — `en.ts` / `ar.ts` (all public text), `config.ts` (languages, `localePath`), `server.ts` (`currentDict()`).
+- `src/app/` — `/robots.ts`, `/sitemap.ts`, `/media/[...key]/route.ts`, `/api/cron/db-ping/route.ts`, and `/admin/*`.
 - `src/components/` — Shared UI (`Header.tsx`, `Logo.tsx`, `Emphasis.tsx`, `InfiniteMore.tsx`, `PageLoader.tsx`, `WhatsAppButton.tsx`, `sections/*`).
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).
 - `src/lib/` — `db.ts`, `auth.ts`, `session.ts`, `password.ts`, `rate-limit.ts`, `login-guard.ts`, `media.ts`, `media-path.ts`, `site.ts`.
-- `db/migrations/` — Sequential SQL migrations (`0001`–`0011`) for the private `easytive` schema.
+- `db/migrations/` — Sequential SQL migrations (`0001`–`0013`) for the private `easytive` schema.
 - `deploy/` — Server setup: `README.md` (runbook), `deploy.sh`, `nginx/`, `systemd/`.
 - `scripts/` — Operational CLI scripts (`migrate.mjs`, `admin-user.mjs`, `unblock.mjs`, `upload-media.mjs`).
 
@@ -52,7 +55,14 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 ### 1. Next.js 16 & Cache Components
 - `cacheComponents: true` is enabled in `next.config.ts`. Public data readers (`src/data/blog.ts`, `src/data/store.ts`) use `"use cache"`, `cacheLife("hours")`, and `cacheTag("blog" | "site-content")`.
 - Any mutation that changes journal data must call `updateTag("blog")` (see `src/app/admin/(panel)/actions.ts`).
-- `params`, `searchParams`, `cookies()`, and `headers()` are async—always `await` them, and wrap request-time reads inside `<Suspense>` where pages use prerendered shells (e.g., `Notice` in `src/app/admin/(panel)/fields.tsx`, `Article` in `src/app/journal/[slug]/page.tsx`).
+- `params`, `searchParams`, `cookies()`, and `headers()` are async—always `await` them, and wrap request-time reads inside `<Suspense>` where pages use prerendered shells (e.g., `Notice` in `src/app/admin/(panel)/fields.tsx`, `Article` in `src/app/(site)/[lang]/journal/[slug]/page.tsx`).
+
+### Languages (English and Arabic)
+- easytive.com opens in English, easytive.ae (`SITE_URL_AE`) in Arabic; the header button switches and a `lang` cookie remembers it. English addresses have no prefix (`/about`, rendered as `/en/about`); Arabic ones start with `/ar`, on both domains.
+- Never write public text in a component: add it to `src/i18n/en.ts` and `ar.ts`. Server components read it with `await currentDict()`; give client components and server actions the strings or the `lang` as props/arguments.
+- Build internal links with `localePath(lang, path)`, and canonical/absolute page addresses with `langUrl` / `alternates` (`src/lib/site.ts`).
+- In CSS use logical properties (`inset-inline-start`, `text-align: start`), not left/right. Arabic-only rules are at the end of `site.css`.
+- An article is on the Arabic site once `title_ar` and `body_ar` are filled in. Arabic health text needs a doctor's review before it is published.
 
 ### 2. Admin Authentication & ESLint Rule
 - `src/app/admin/(panel)/layout.tsx` intentionally stays static so segment `loading.tsx` boundaries render immediately.

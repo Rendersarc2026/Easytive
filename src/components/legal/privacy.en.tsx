@@ -1,24 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeLink, linkBrand } from "@/components/HomeLink";
-import { LegalContact, LegalPage } from "@/components/LegalPage";
-import { legal, legalComplete } from "@/data/site";
-import { siteOpenGraph } from "@/lib/site";
+import { LegalContact } from "@/components/LegalPage";
+import { legal } from "@/data/site";
 
-// Written for the pre-launch site: no analytics, no tracking cookies, newsletter
-// sign-ups not yet collected. Update it when any of that changes.
-export const metadata: Metadata = {
-  title: "Privacy policy",
-  alternates: { canonical: "/privacy" },
-  // Kept out of search results while it still has placeholders (data/site.ts).
-  robots: legalComplete ? undefined : { index: false, follow: true },
-  openGraph: { ...siteOpenGraph, url: "/privacy" },
-  description: "How Easytive collects, uses and protects personal data on easytive.com, who we share it with, and your rights under Indian law.",
-};
-
-export default function PrivacyPage() {
+// English text of /privacy. Written for the pre-launch site: newsletter sign-ups not
+// yet collected. Update it, and privacy.ar.tsx, when any of that changes.
+export function PrivacyEn() {
   return (
-    <LegalPage title="Privacy policy">
+    <>
       <p>
         This policy explains what personal data <HomeLink /> collects when you use <HomeLink>easytive.com</HomeLink>, why we collect it and the choices
         you have. It is written to comply with India&apos;s Digital Personal Data Protection Act, 2023 and the Information
@@ -47,8 +36,8 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        We do not use analytics, advertising or tracking tools, and the public site sets no cookies. The staff-only admin area
-        uses one essential sign-in cookie.
+        We do not use analytics, advertising or tracking tools. If you change the language of the site, one cookie remembers
+        your choice for up to a year. The staff-only admin area uses one essential sign-in cookie.
       </p>
 
       <h2>3. Health information</h2>
@@ -132,6 +121,6 @@ export default function PrivacyPage() {
         . We will acknowledge your complaint and aim to resolve it within 30 days.
       </p>
       <LegalContact />
-    </LegalPage>
+    </>
   );
 }

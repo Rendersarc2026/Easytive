@@ -6,46 +6,50 @@ import { Board } from "@/components/sections/Board";
 import { Footer } from "@/components/sections/Footer";
 import { getSiteData } from "@/data/store";
 import { breadcrumb, organization, schemaGraph, websiteRef } from "@/lib/schema";
-import { absoluteUrl, jsonLd, SITE_LANGUAGE, siteOpenGraph } from "@/lib/site";
+import type { Dict } from "@/i18n";
+import { type Lang, localePath } from "@/i18n/config";
+import { currentDict } from "@/i18n/server";
+import { alternates, jsonLd, LANGUAGE_TAG, langUrl, siteOpenGraph } from "@/lib/site";
 
-// About page. All copy is editable in the admin (About us); the defaults in
-// data/site.ts follow the "About Easytive" brief word for word.
-const TITLE = "About Easytive · Science-led urinary health";
-const DESCRIPTION =
-  "Easytive is a science-led health brand bringing together global health research and the expertise of doctors and scientists.";
-
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  alternates: { canonical: "/about" },
-  openGraph: { ...siteOpenGraph, url: "/about" },
-  description: DESCRIPTION,
-};
+// About page. The English copy follows the "About Easytive" brief word for word
+// (data/site.ts, with any section saved in the database over it); the Arabic is in i18n/ar.ts.
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await currentDict();
+  return {
+    title: { absolute: t.about.title },
+    alternates: alternates(lang, "/about"),
+    openGraph: { ...siteOpenGraph(lang), url: langUrl(lang, "/about") },
+    description: t.about.description,
+  };
+}
 
 // The page about the brand, with the brand as its subject. The doctors are left
 // out: they are placeholders, and the section is hidden.
-const structuredData = schemaGraph(
-  {
-    "@type": "AboutPage",
-    "@id": absoluteUrl("/about"),
-    url: absoluteUrl("/about"),
-    name: TITLE,
-    description: DESCRIPTION,
-    inLanguage: SITE_LANGUAGE,
-    isPartOf: websiteRef,
-    mainEntity: organization,
-  },
-  breadcrumb({ name: "About us" }),
-);
+const structuredData = (lang: Lang, t: Dict) =>
+  schemaGraph(
+    {
+      "@type": "AboutPage",
+      "@id": langUrl(lang, "/about"),
+      url: langUrl(lang, "/about"),
+      name: t.about.title,
+      description: t.about.description,
+      inLanguage: LANGUAGE_TAG[lang],
+      isPartOf: websiteRef(lang),
+      mainEntity: organization(lang),
+    },
+    breadcrumb(lang, { name: t.about.crumb }),
+  );
 
 // "Meet the minds behind the science" team section — hidden for now.
 // Flip to true to show it again.
 const SHOW_TEAM = false;
 
 export default async function AboutPage() {
-  const { about, doctors } = await getSiteData();
+  const { lang, t } = await currentDict();
+  const { about, doctors } = await getSiteData(lang);
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData(lang, t))} />
       <Header />
       <main className="about">
         <section className="about-intro">
@@ -58,7 +62,7 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        <section className="note" aria-label="Our story">
+        <section className="note" aria-label={t.about.storyLabel}>
           <div className="wrap">
             <p className="l">{linkBrand(about.statement)}</p>
             <div className="r">
@@ -95,7 +99,7 @@ export default async function AboutPage() {
             doctors={doctors}
             title={<Emphasis text={about.teamHeading} />}
             sub={about.teamSub}
-            link={{ label: "Read the Easy Journal", href: "/journal" }}
+            link={{ label: t.journal.all, href: localePath(lang, "/journal") }}
           />
         )}
       </main>

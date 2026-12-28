@@ -1430,3 +1430,9 @@ html:has(.a-shell[data-menu="open"]) {
   font-size: 24px;
   font-weight: 500;
 }
+
+/* ---- Arabic version of a post (blog/post-row.tsx) -------------------------------- */
+.bp-arabic { border: 1px solid var(--a-line, #e4e3df); border-radius: 10px; }
+.bp-arabic > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; font-weight: 500; }
+.bp-arabicfields { display: grid; gap: 18px; padding: 4px 16px 18px; }
+.bp-arabic :is(input, textarea)[lang="ar"] { font-family: "Noto Sans Arabic", "Geeza Pro", Tahoma, Arial, sans-serif; line-height: 1.8; }

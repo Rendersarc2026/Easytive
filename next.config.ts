@@ -76,6 +76,22 @@ const nextConfig: NextConfig = {
       { source: "/blog/:path+", destination: "/journal/:path+", permanent: true },
     ];
   },
+  // English pages have no prefix but live in the same folder as the Arabic ones
+  // (src/app/(site)/[lang]): /about shows /en/about. Which language a visitor gets is
+  // decided before this, in src/proxy.ts. These rewrites are not done there because Next.js
+  // treats a proxy rewrite as another website when the server listens on 127.0.0.1
+  // (deploy/systemd/easytive.service), and the page fails.
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      // After files, so /robots.txt and the pictures in public/ are found first.
+      afterFiles: [
+        { source: "/", destination: "/en" },
+        { source: "/:path((?!(?:en|ar|admin|api|media|_next)(?:/|$)).*)", destination: "/en/:path" },
+      ],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: [...securityHeaders, { key: "Content-Security-Policy", value: csp }] },

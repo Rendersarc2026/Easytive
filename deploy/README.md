@@ -82,6 +82,7 @@ cd /srv/easytive/repo/deploy
 mkdir -p /var/cache/nginx /var/www/certbot
 cp nginx/easytive.conf     /etc/nginx/sites-available/easytive
 cp nginx/easytive-tls.conf /etc/nginx/snippets/easytive-tls.conf
+cp nginx/easytive-app.conf /etc/nginx/snippets/easytive-app.conf
 ln -s /etc/nginx/sites-available/easytive /etc/nginx/sites-enabled/
 
 # Only if no other site on this droplet has a default_server:
@@ -120,6 +121,28 @@ certbot reconfigure --cert-name easytive.com --webroot -w /var/www/certbot \
   --deploy-hook 'systemctl reload nginx'
 certbot renew --dry-run
 ```
+
+## 7. Arabic site (easytive.ae)
+
+The same app answers on both domains: easytive.com opens in English, easytive.ae in Arabic. Order matters:
+
+1. As `easytive`, in `/srv/easytive/repo`: `git pull`, then `npm run db:migrate` (adds the Arabic article columns; the running release ignores them).
+2. Add `SITE_URL_AE=https://www.easytive.ae` to `.env` and run `deploy.sh`. easytive.com now has the language button.
+3. As root, with the easytive.ae certificate already in `/etc/letsencrypt/live/easytive.ae`:
+
+```bash
+cd /srv/easytive/repo/deploy
+sed 's|live/easytive.com/|live/easytive.ae/|' nginx/easytive-tls.conf > /etc/nginx/snippets/easytive-ae-tls.conf
+cp nginx/easytive-app.conf /etc/nginx/snippets/easytive-app.conf
+cp nginx/easytive.conf     /etc/nginx/sites-available/easytive
+cp nginx/easytive-ae.conf  /etc/nginx/sites-available/easytive-ae
+ln -sf /etc/nginx/sites-available/easytive-ae /etc/nginx/sites-enabled/easytive-ae
+nginx -t && systemctl reload nginx
+```
+
+4. Google Search Console: add easytive.ae as its own property and submit `https://www.easytive.com/sitemap.xml`, which lists both languages.
+
+To hide the Arabic site again, put back a redirect to `https://www.easytive.com` in `easytive-ae`, and release a version without the language button.
 
 ## Day to day
 
