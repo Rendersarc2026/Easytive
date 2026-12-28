@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { lang, t } = await currentDict();
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+    title: { default: t.brand, template: `%s · ${t.brand}` },
     description: t.meta.description,
     applicationName: SITE_NAME,
     openGraph: siteOpenGraph(lang),

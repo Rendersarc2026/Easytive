@@ -17,7 +17,7 @@ export const organization = (lang: Lang) => ({
   "@type": "Organization",
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
-  alternateName: ["Easytive Health"],
+  alternateName: ["Easytive Health", "إيزيتيف"],
   // Placeholders stay out: these must match the directory listings exactly.
   legalName: filledIn(legal.company) ? legal.company : undefined,
   url: SITE_URL,
@@ -55,7 +55,7 @@ export const website = (lang: Lang) => ({
   "@id": websiteId(lang),
   name: SITE_NAME,
   // Other names Google may show as the site name in results.
-  alternateName: ["Easytive Health", "easytive.com"],
+  alternateName: lang === "ar" ? ["إيزيتيف", "Easytive Health", "easytive.com"] : ["Easytive Health", "easytive.com"],
   url: siteHome(lang),
   inLanguage: LANGUAGE_TAG[lang],
   publisher: { "@id": ORGANIZATION_ID },

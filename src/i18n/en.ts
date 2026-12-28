@@ -4,6 +4,8 @@
 import { aboutCopy, homeIntro } from "../data/site";
 
 export const en = {
+  /** The brand name in running text. */
+  brand: "Easytive",
   meta: {
     description: "Easytive is a science-led health brand committed to expanding the possibilities of everyday life.",
     /** Full brand description, for the Organization structured data and llms.txt. */
