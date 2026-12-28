@@ -19,7 +19,7 @@ Website for **Easytive**, a urinary wellness supplement brand. The `main` branch
 - **Styling**: Tailwind CSS v4 (`src/app/globals.css`) + custom stylesheets (`src/app/site.css` for public pages, `src/app/admin/admin.css` for `/admin`)
 - **Database**: Supabase Postgres via `postgres` (`prepare: false` for transaction pooler on port `6543`; session pooler on port `5432` for migrations/scripts)
 - **Storage**: Private S3-compatible bucket (Supabase Storage) via `aws4fetch` + `sharp`
-- **Deployment**: Vercel (`vercel.json`, `syd1` region, daily cron `/api/cron/db-ping`)
+- **Deployment**: DigitalOcean droplet, `output: "standalone"` run by systemd behind nginx; daily timer calls `/api/cron/db-ping`. Everything is in `deploy/` (start with `deploy/README.md`). Run exactly one app process: `updateTag` only clears the cache of the process it runs in
 
 ## Commands
 
@@ -44,6 +44,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).
 - `src/lib/` — `db.ts`, `auth.ts`, `session.ts`, `password.ts`, `rate-limit.ts`, `login-guard.ts`, `media.ts`, `media-path.ts`, `site.ts`.
 - `db/migrations/` — Sequential SQL migrations (`0001`–`0011`) for the private `easytive` schema.
+- `deploy/` — Server setup: `README.md` (runbook), `deploy.sh`, `nginx/`, `systemd/`.
 - `scripts/` — Operational CLI scripts (`migrate.mjs`, `admin-user.mjs`, `unblock.mjs`, `upload-media.mjs`).
 
 ## Critical Conventions & Guardrails
@@ -69,7 +70,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes.
 ### 4. Media & Storage
 - Storage is private. Uploaded objects use keys of the form `uploads/<year>/<uuid>.<ext>` (`src/lib/media-path.ts`) and are served exclusively via `/media/[...key]` with `Range` (`206`) pass-through and immutable 1-year caching.
 - `uploadImage` (`src/lib/media.ts`) enforces `<= 4 MB` (`serverActions.bodySizeLimit` is `5mb`), sniffs magic bytes (JPEG, PNG, WebP, AVIF), and re-encodes with `sharp` to strip EXIF/GPS/XMP metadata.
-- `next/image` uses a custom loader (`src/lib/image-loader.ts`): photos are resized by `/media/<key>?w=<width>` (widths in `src/lib/media-path.ts`) and cached by the CDN, because Vercel's image optimiser has a quota and returns 402 once it is spent. Give images from `public/` the `unoptimized` prop.
+- `next/image` uses a custom loader (`src/lib/image-loader.ts`): photos are resized by `/media/<key>?w=<width>` (widths in `src/lib/media-path.ts`) and cached by nginx (`deploy/nginx/easytive.conf`). A new `/media` query parameter must also be added to that file's cache key. Give images from `public/` the `unoptimized` prop.
 - Never overwrite or delete bucket objects on post edit/delete so soft-deleted posts remain restorable.
 
 ### 5. Security Headers & CSP

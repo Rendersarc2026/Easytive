@@ -7,9 +7,8 @@ import Clarity from "@microsoft/clarity";
 
 // Visitor analytics on the public site, each off until its ID is set. IDs are
 // read at build time, so redeploy after changing one. Loaded only on the site's
-// own address (SITE_URL's host), so Vercel's deployment URLs, preview links and
-// the robot that screenshots each deploy aren't counted as visitors, and never
-// on /admin, so no third-party script runs next to an admin session. Their
+// own address (SITE_URL's host), so local builds and visits by IP address
+// aren't counted as visitors, and never on /admin, so no third-party script runs next to an admin session. Their
 // origins are allowed in next.config.ts's CSP.
 //  - Google Analytics 4: NEXT_PUBLIC_GA_ID, the "G-…" Measurement ID. GA's
 //    enhanced measurement counts client-side navigations as page views.

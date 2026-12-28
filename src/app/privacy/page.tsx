@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           WhatsApp profile name and the messages you send.
         </li>
         <li>
-          <strong>Technical data.</strong> Our hosting provider records standard server logs, such as your IP address, browser
+          <strong>Technical data.</strong> Our web server records standard server logs, such as your IP address, browser
           type, the pages you request and the time of the request. These are used to keep the site secure and working.
         </li>
       </ul>
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
       <h2>5. Who we share it with</h2>
       <p>We do not sell or rent your personal data. We share it only with:</p>
       <ul>
-        <li>Service providers that run the site for us: Vercel (hosting) and Supabase (database and file storage).</li>
+        <li>Service providers that run the site for us: DigitalOcean (hosting) and Supabase (database and file storage).</li>
         <li>WhatsApp (Meta), when you choose to message us there. WhatsApp&apos;s own privacy policy applies to that chat.</li>
         <li>Authorities, where the law requires it.</li>
       </ul>
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
       <h2>7. How long we keep it</h2>
       <p>
         We keep your email address until you unsubscribe, and messages for as long as we need them to help you. Server logs are
-        kept for a limited period by our hosting provider. We then delete or anonymise the data, unless the law requires us to
+        kept for a limited period. We then delete or anonymise the data, unless the law requires us to
         keep it longer.
       </p>
 

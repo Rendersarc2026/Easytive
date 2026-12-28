@@ -1,6 +1,6 @@
 // Fixed-window rate limiting backed by Postgres, so the count is shared by
-// every server instance and survives restarts (an in-memory counter would
-// reset on each serverless cold start).
+// every server process and survives restarts and deploys (an in-memory
+// counter would reset on each one).
 
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
@@ -42,9 +42,10 @@ export async function pruneLimits(): Promise<void> {
 }
 
 /**
- * Best-effort client address. Behind a host that sets X-Forwarded-For
- * (Vercel, most proxies) the first entry is the visitor. Where the header can
- * be forged, the per-account limit still holds, since it doesn't depend on it.
+ * The visitor's address. nginx overwrites X-Forwarded-For with the address that
+ * connected to it (deploy/nginx/easytive.conf), so a visitor can't forge it. If a
+ * proxy or CDN is ever put in front of nginx, set up nginx's real_ip module, or
+ * every visitor will share that proxy's address and its login blocks.
  */
 export async function clientIp(): Promise<string> {
   const h = await headers();

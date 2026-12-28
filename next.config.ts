@@ -46,13 +46,15 @@ const csp = [
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Self-contained server in .next/standalone, which deploy/deploy.sh installs as a release.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // Hide the floating "N" dev-tools badge (the black circle in the corner during dev).
   devIndicators: false,
   // Don't advertise the framework in a response header.
   poweredByHeader: false,
-  // Photos are resized by the /media route, not Vercel's metered optimiser (see src/lib/image-loader.ts).
+  // Photos are resized by the /media route and cached by nginx (see src/lib/image-loader.ts).
   images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: SCREEN_WIDTHS, imageSizes: THUMB_WIDTHS },
   experimental: {
     agentUpgrade: "security",

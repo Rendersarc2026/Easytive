@@ -1,9 +1,7 @@
 // The site's public address, for canonical links, the sitemap and share cards.
-// SITE_URL wins (set it once the custom domain is live, e.g. https://easytive.com);
-// otherwise Vercel's production domain; otherwise local dev.
-const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-
-export const SITE_URL = (process.env.SITE_URL ?? (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/+$/, "");
+// Set SITE_URL in the server's .env (https://www.easytive.com). It is read at build
+// time, so rebuild after changing it; deploy/deploy.sh refuses to build without it.
+export const SITE_URL = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
 export const SITE_NAME = "Easytive";
 
