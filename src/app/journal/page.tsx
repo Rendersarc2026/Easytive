@@ -66,8 +66,8 @@ export default async function BlogPage() {
               </div>
             </div>
             <div className="posts">
-              {page.posts.map((p) => (
-                <PostCard key={p.slug} post={p} />
+              {page.posts.map((p, i) => (
+                <PostCard key={p.slug} post={p} position={i} />
               ))}
               <InfiniteMore next={page.next} loadAction={loadMorePostsAction} pageSize={PAGE_SIZE} label="articles" />
             </div>

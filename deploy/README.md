@@ -9,6 +9,7 @@ nginx (HTTPS, compression, photo and video cache) → Next.js on `127.0.0.1:3100
 | `nginx/00-default.conf` | `/etc/nginx/sites-available/00-default` |
 | `systemd/easytive.service` | the app |
 | `systemd/easytive-db-ping.{service,timer}` | daily database keep-alive and cleanup, 03:00 UTC |
+| `systemd/easytive-warm-images.{service,timer}` | prepares every photo size in the nginx cache, every 15 minutes |
 | `deploy.sh` | run in place, for every release |
 
 Run one app process only (no cluster mode, no second droplet): saving a journal post clears the page cache of the process that handled it, and no other.
@@ -90,6 +91,8 @@ ln -s /etc/nginx/sites-available/00-default /etc/nginx/sites-enabled/
 
 nginx -t && systemctl reload nginx
 ```
+
+Once the site answers on its own address (`SITE_URL`): `systemctl enable --now easytive-warm-images.timer`.
 
 Test the droplet before touching DNS, from your own computer:
 
