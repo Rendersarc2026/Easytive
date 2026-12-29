@@ -36,8 +36,15 @@ export function PrivacyEn() {
         </li>
       </ul>
       <p>
-        We do not use analytics, advertising or tracking tools. If you change the language of the site, one cookie remembers
-        your choice for up to a year. The staff-only admin area uses one essential sign-in cookie.
+        We use two tools to understand how visitors use the site and to improve it: Google Analytics, which counts visits and
+        shows which pages are viewed, and Microsoft Clarity, which records how pages are used, such as clicks and scrolling.
+        They collect technical data such as your device, browser and approximate location, and set cookies that can last up to
+        two years. You can block or delete these cookies in your browser settings.
+      </p>
+      <p>
+        If you change the language of the site, one cookie remembers your choice for up to a year. The site may ask where you
+        are from: we do not save your answer, but Microsoft Clarity may record the click, like any other click on the page. The
+        staff-only admin area uses one essential sign-in cookie.
       </p>
 
       <h2>3. Health information</h2>
@@ -60,6 +67,7 @@ export function PrivacyEn() {
       <p>We do not sell or rent your personal data. We share it only with:</p>
       <ul>
         <li>Service providers that run the site for us: DigitalOcean (hosting) and Supabase (database and file storage).</li>
+        <li>Google (Google Analytics) and Microsoft (Clarity), which process the usage data described in section 2.</li>
         <li>WhatsApp (Meta), when you choose to message us there. WhatsApp&apos;s own privacy policy applies to that chat.</li>
         <li>Authorities, where the law requires it.</li>
       </ul>

@@ -358,6 +358,51 @@ footer.site-foot .wrap { max-width: none; padding-block: clamp(56px, 6vw, 96px) 
 @media (max-width: 760px) { .wa-fab { width: 50px; height: 50px; } .wa-fab svg { width: 27px; height: 27px; } }
 @media (prefers-reduced-motion: reduce) { .wa-fab { transition: none; } .wa-fab:hover { transform: none; } }
 
+/* "Where are you from?" (components/CountryPrompt.tsx). A modal <dialog>, so it is above everything else. */
+.country {
+  position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px);
+  padding: 28px clamp(14px, 4vw, 24px) 14px; overflow-y: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 16px; background: var(--white); color: var(--ink); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.4);
+  opacity: 0; transition-property: opacity, transform, display, overlay; transition-duration: 0.3s; transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+.country[open] { opacity: 1; }
+.country::backdrop {
+  overflow: hidden; overscroll-behavior: contain; background: rgb(34 33 31 / 0);
+  transition-property: background-color, display, overlay; transition-duration: 0.3s; transition-timing-function: ease-out; transition-behavior: allow-discrete;
+}
+.country[open]::backdrop { background: rgb(34 33 31 / 0.45); }
+@media (prefers-reduced-motion: no-preference) { .country { transform: translateY(16px) scale(0.94); } .country[open] { transform: none; transition-duration: 0.45s; transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15); } }
+@media (prefers-reduced-motion: reduce) { .country, .country::backdrop { transition-duration: 0.1s; } }
+@starting-style { .country[open] { opacity: 0; } .country[open]::backdrop { background: rgb(34 33 31 / 0); } }
+@media (prefers-reduced-motion: no-preference) { @starting-style { .country[open] { transform: translateY(28px) scale(0.9); } } }
+.country h2 { margin-inline: 32px; font-size: clamp(1.15rem, 5.6vw, 1.35rem); line-height: 1.3; text-align: center; }
+.country h2:focus { outline: none; }
+.country ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 18px 0 0; padding: 0; list-style: none; }
+@media (max-width: 440px) { .country ul { grid-template-columns: 1fr 1fr; } }
+.country li { display: grid; }
+@media (prefers-reduced-motion: no-preference) {
+  .country[open] :is(li, .country-other) { animation: country-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(0.12s + var(--i, 12) * 0.035s); }
+  .country li img { transition: transform 0.2s ease; }
+  .country li button:hover img { transform: scale(1.18); }
+}
+@keyframes country-in { from { opacity: 0; transform: translateY(10px); } }
+.country li button {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 8px;
+  background: none; font-size: 0.85rem; line-height: 1.3; text-align: start; cursor: pointer; transition: background 0.15s;
+}
+.country li button:hover { background: var(--tile); }
+/* The hairline keeps white parts of a flag visible on the white box. */
+.country li img { flex: none; width: 24px; height: 18px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(34 33 31 / 0.12); }
+.country-other { display: block; min-height: 44px; margin: 6px auto 0; padding: 0 16px; border: 0; background: none; font-size: 0.85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.country-other:hover { color: var(--ink); }
+.country-x {
+  position: absolute; top: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 44px; height: 44px;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+}
+.country-x:hover { color: var(--ink); background: var(--tile); }
+.country-x svg { width: 16px; height: 16px; }
+
 /* The journal before it has any articles in this language */
 .posts-empty { grid-column: 1 / -1; color: var(--muted); }
 /* An article that isn't in Arabic yet (journal/[slug]/page.tsx) */

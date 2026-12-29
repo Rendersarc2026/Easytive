@@ -43,7 +43,7 @@ Always run `npx tsc --noEmit && npm run lint` after code changes, and `npm test`
 - `src/app/(site)/[lang]/` — Public pages in both languages (`/`, `/about`, `/contact`, `/journal`, `/journal/[slug]`, legal pages, 404), with their own root layout. `src/app/admin/layout.tsx` is the admin's root layout.
 - `src/i18n/` — `en.ts` / `ar.ts` (all public text), `config.ts` (languages, `localePath`), `server.ts` (`currentDict()`).
 - `src/app/` — `/robots.ts`, `/sitemap.ts`, `/media/[...key]/route.ts`, `/api/cron/db-ping/route.ts`, and `/admin/*`.
-- `src/components/` — Shared UI (`Header.tsx`, `Logo.tsx`, `Emphasis.tsx`, `InfiniteMore.tsx`, `PageLoader.tsx`, `WhatsAppButton.tsx`, `sections/*`).
+- `src/components/` — Shared UI (`Header.tsx`, `Logo.tsx`, `Emphasis.tsx`, `InfiniteMore.tsx`, `PageLoader.tsx`, `WhatsAppButton.tsx`, `CountryPrompt.tsx` (asks the visitor's country once in every new tab; stores no answer), `sections/*`).
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).
 - `src/lib/` — `db.ts`, `auth.ts`, `session.ts`, `password.ts`, `rate-limit.ts`, `login-guard.ts`, `media.ts`, `media-path.ts`, `site.ts`.
 - `db/migrations/` — Sequential SQL migrations (`0001`–`0013`) for the private `easytive` schema.

@@ -96,6 +96,26 @@ export const en = {
     label: "Chat with Easytive on WhatsApp",
     message: "Hi Easytive, I have a question.",
   },
+  /** The question asked a few seconds after the site opens (components/CountryPrompt.tsx). */
+  country: {
+    title: "Where are you from?",
+    close: "Close",
+    names: {
+      in: "India",
+      ae: "UAE",
+      sa: "Saudi Arabia",
+      qa: "Qatar",
+      kw: "Kuwait",
+      bh: "Bahrain",
+      om: "Oman",
+      za: "South Africa",
+      mu: "Mauritius",
+      re: "Réunion",
+      us: "USA",
+      eu: "Europe",
+      other: "Other",
+    },
+  },
   notFound: {
     title: "Page not found",
     text: "This page doesn’t exist.",

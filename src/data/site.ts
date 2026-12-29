@@ -166,8 +166,8 @@ export const legal = {
   email: "info@easytive.com",
   grievanceOfficer: "[Grievance Officer name]",
   jurisdiction: "Kochi, Kerala",
-  updated: "28 December 2026",
-  updatedAr: "28 ديسمبر 2026",
+  updated: "29 December 2026",
+  updatedAr: "29 ديسمبر 2026",
 };
 
 /** True once no bracketed placeholder is left above. */

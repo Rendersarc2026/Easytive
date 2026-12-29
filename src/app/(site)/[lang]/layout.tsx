@@ -3,9 +3,10 @@ import { Amiri, IBM_Plex_Sans_Arabic, Playfair_Display } from "next/font/google"
 import "../../globals.css";
 import "../../site.css";
 import { Analytics } from "@/components/Analytics";
+import { CountryPrompt } from "@/components/CountryPrompt";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { LANGS } from "@/i18n/config";
-import { currentDict, currentLang } from "@/i18n/server";
+import { currentDict } from "@/i18n/server";
 import { LANGUAGE_TAG, SHARE_IMAGE, SITE_NAME, SITE_URL, SITE_URL_AE, siteOpenGraph } from "@/lib/site";
 
 const playfair = Playfair_Display({
@@ -45,13 +46,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
-  const lang = await currentLang();
+  const { lang, t } = await currentDict();
   const fonts = lang === "ar" ? `${playfair.variable} ${amiri.variable} ${plexArabic.variable}` : playfair.variable;
   return (
     <html lang={LANGUAGE_TAG[lang]} dir={lang === "ar" ? "rtl" : "ltr"} data-scroll-behavior="smooth" className={`${fonts} antialiased`}>
       <body className="min-h-screen">
         {children}
         <WhatsAppButton />
+        <CountryPrompt text={t.country} />
       </body>
       <Analytics siteUrls={[SITE_URL, SITE_URL_AE]} />
     </html>
