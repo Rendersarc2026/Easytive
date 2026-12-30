@@ -27,14 +27,16 @@ export type Totals = { subtotalPaise: number; discountPaise: number; shippingPai
 export type Order = {
   id: string;
   number: string;
-  status: "pending" | "confirmed" | "expired" | "cancelled";
+  status: "pending" | "confirmed" | "packed" | "shipped" | "delivered" | "expired" | "cancelled";
   method: "razorpay" | "cod";
-  paymentStatus: "unpaid" | "paid" | "refund_due";
+  paymentStatus: "unpaid" | "paid" | "refund_due" | "refunded";
   createdAt: string;
   email: string;
   address: Omit<Address, "id" | "isDefault">;
   items: { variantId: string; name: string; packName: string; quantity: number; unitPricePaise: number }[];
   totals: Totals;
+  courier: string;
+  trackingNumber: string;
   couponCode: string | null;
   invoice: { number: string; isSample: boolean } | null;
 };

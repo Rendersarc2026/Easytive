@@ -6,11 +6,12 @@ import { requireUser } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { STATES } from "../../../../../../server/src/shared/states";
-import { EVENTS, paymentLabel, statusLabel, when } from "../labels";
+import { eventLabel, paymentLabel, STATUSES, when } from "../labels";
+import { RefundForm, Steps } from "./steps";
 
 export const metadata: Metadata = { title: "Order" };
 
-const PAYMENTS: Record<string, string> = { created: "Not paid", captured: "Received", refund_due: "To refund" };
+const PAYMENTS: Record<string, string> = { created: "Not paid", captured: "Received", refund_due: "To refund", refunded: "Refunded" };
 
 export default async function OrderAdminPage({ params }: PageProps<"/admin/orders/[id]">) {
   await requireUser();
@@ -36,7 +37,7 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
         <div>
           <h1>{order.number}</h1>
           <p className="bp-count">
-            {when.format(new Date(order.createdAt))}. {statusLabel(state)}. {paymentLabel(state)}.
+            {when.format(new Date(order.createdAt))}. {STATUSES[order.status]}. {paymentLabel(state)}.
           </p>
         </div>
         {order.invoice && (
@@ -47,10 +48,14 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
       </header>
       {refunds.length > 0 && (
         <div className="pa-alert">
-          <strong>Refund {formatPaise(refunds.reduce((sum, p) => sum + p.amountPaise, 0))}.</strong> For now, do this in the Razorpay dashboard: search there for {refunds.map((p) => p.providerPaymentId).join(", ")}.
+          <p>
+            <strong>This customer is owed a refund.</strong> The history below says why.
+          </p>
+          <RefundForm id={order.id} paise={refunds.reduce((sum, p) => sum + p.amountPaise, 0)} />
         </div>
       )}
       <div className="a-cards">
+        {order.status !== "pending" && order.status !== "expired" && <Steps order={order} />}
         <div className="a-card">
           <h2>Items</h2>
           <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Items">
@@ -112,6 +117,20 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
                 <a href={`mailto:${order.email}`}>{order.email}</a>
               </dd>
             </div>
+            {order.courier && (
+              <div>
+                <dt>Courier</dt>
+                <dd>
+                  {order.courier}
+                  {order.trackingNumber && (
+                    <>
+                      <br />
+                      {order.trackingNumber}
+                    </>
+                  )}
+                </dd>
+              </div>
+            )}
             {order.invoice && (
               <div>
                 <dt>Invoice</dt>
@@ -140,7 +159,10 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
                 <tbody>
                   {order.payments.map((p) => (
                     <tr key={p.id}>
-                      <td>{PAYMENTS[p.status] ?? p.status}</td>
+                      <td>
+                        {PAYMENTS[p.status] ?? p.status}
+                        {p.refundId && ` (${p.refundId})`}
+                      </td>
                       <td className="pa-num">{formatPaise(p.amountPaise)}</td>
                       <td>{p.method || "-"}</td>
                       <td>{p.providerPaymentId ?? "-"}</td>
@@ -160,16 +182,15 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
                 <tr>
                   <th scope="col">When</th>
                   <th scope="col">What happened</th>
+                  <th scope="col">By</th>
                 </tr>
               </thead>
               <tbody>
                 {order.events.map((e) => (
                   <tr key={e.id}>
                     <td>{when.format(new Date(e.createdAt))}</td>
-                    <td>
-                      {EVENTS[e.type] ?? e.type}
-                      {e.detail && `: ${e.detail}`}
-                    </td>
+                    <td>{eventLabel(e)}</td>
+                    <td>{e.by ?? "-"}</td>
                   </tr>
                 ))}
               </tbody>

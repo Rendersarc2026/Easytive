@@ -119,7 +119,7 @@ export function orderRoutes(services: StoreServices): Router {
     endpoint({ params: idParams }, async ({ params }, req, res) => {
       const id = await myOrder(db, params.id, req, res);
       const { paymentStatus, status } = await viewOrder(db, id);
-      if (provider && paymentStatus === "unpaid" && status !== "confirmed") {
+      if (provider && paymentStatus === "unpaid" && (status === "pending" || status === "expired")) {
         await check(db, provider, id).catch((err: unknown) => logger.error({ err }, "could not ask about a payment"));
         await sendConfirmations(db, services, id);
       }

@@ -167,6 +167,109 @@ describe("placing an order", () => {
   });
 });
 
+describe("moving an order along", () => {
+  const paidOrder = async (sale: Parameters<typeof waiting>[0] = {}) => {
+    const o = await waiting({ stock: 5, ...sale });
+    const payment = bank.pay(o.payment.orderId);
+    await webhook("payment.captured", payment).expect(200);
+    const staff = await adminSession();
+    const step = (body: object) => admin(staff.token).post(`/orders/${o.id}/step`, body);
+    const mine = async () => (await o.browser.get(`/orders/${o.id}`, undefined, { "X-Order-Key": o.key }).expect(200)).body.order;
+    return { ...o, paymentId: payment.id, staff, step, mine };
+  };
+
+  test("packed, shipped with its tracking number, delivered; each says who did it", async () => {
+    const o = await paidOrder();
+    await o.step({ action: "pack", from: "confirmed" }).expect(200);
+    expect((await o.step({ action: "ship", from: "packed", courier: "", trackingNumber: "" }).expect(400)).body.error.details[0].path).toBe("body.courier");
+    await o.step({ action: "ship", from: "packed", courier: "Delhivery", trackingNumber: "AB 123" }).expect(200);
+    expect(await o.mine()).toMatchObject({ status: "shipped", courier: "Delhivery", trackingNumber: "AB 123" });
+    const { order } = (await o.step({ action: "deliver", from: "shipped" }).expect(200)).body;
+    expect(order).toMatchObject({ status: "delivered", paymentStatus: "paid" });
+    expect(order.events.map((e: { type: string }) => e.type)).toEqual(["placed", "paid", "confirmed", "packed", "shipped", "delivered"]);
+    expect(order.events.at(-1).by).toMatch(/@test\.local$/);
+    expect(order.events[0].by).toBeNull();
+    expect(await o.pack.stock()).toBe(4);
+  });
+
+  test("steps can't be skipped, and an old page can't move it twice", async () => {
+    const o = await paidOrder();
+    expect((await o.step({ action: "deliver", from: "confirmed" }).expect(409)).body.error.code).toBe("wrong_step");
+    const both = await Promise.all([o.step({ action: "pack", from: "confirmed" }), o.step({ action: "pack", from: "confirmed" })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    await o.step({ action: "ship", from: "packed", courier: "Delhivery", trackingNumber: "" }).expect(200);
+    const undone = await Promise.all([o.step({ action: "undo", from: "shipped" }), o.step({ action: "undo", from: "shipped" })]);
+    expect(undone.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await row(o.id)).toMatchObject({ status: "packed", courier: "" });
+    const unpaid = await waiting();
+    await admin(o.staff.token).post(`/orders/${unpaid.id}/step`, { action: "pack", from: "pending" }).expect(409);
+  });
+
+  test("cancelling puts the stock back, frees the coupon and refunds once", async () => {
+    const o = await paidOrder();
+    expect((await o.step({ action: "cancel", from: "confirmed", reason: " " }).expect(400)).body.error.details[0].path).toBe("body.reason");
+    const both = await Promise.all([1, 2].map(() => o.step({ action: "cancel", from: "confirmed", reason: "Customer changed their mind" })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await row(o.id)).toMatchObject({ status: "cancelled", paymentStatus: "refunded", holdsStock: false, payments: [{ status: "refunded", refundId: `rfnd_${o.paymentId}` }] });
+    expect(bank.refunded.get(o.paymentId)).toBe(o.payment.amountPaise);
+    expect(await o.pack.stock()).toBe(5);
+    // The reason is for staff.
+    expect(JSON.stringify(await o.mine())).not.toContain("changed their mind");
+    await o.step({ action: "undo", from: "cancelled" }).expect(409);
+  });
+
+  test("not after it has shipped", async () => {
+    const o = await paidOrder();
+    await o.step({ action: "pack", from: "confirmed" }).expect(200);
+    await o.step({ action: "ship", from: "packed", courier: "Delhivery", trackingNumber: "" }).expect(200);
+    await o.step({ action: "cancel", from: "shipped", reason: "Too late" }).expect(409);
+    expect(bank.refunded.has(o.paymentId)).toBe(false);
+  });
+
+  test("Razorpay down: it is cancelled, the refund stays due, and the button sends it later", async () => {
+    const o = await paidOrder();
+    bank.down = true;
+    const { body } = await o.step({ action: "cancel", from: "confirmed", reason: "No stock" }).expect(200);
+    expect([body.refundFailed, body.order.status, body.order.paymentStatus]).toEqual([true, "cancelled", "refund_due"]);
+    await admin(o.staff.token).post(`/orders/${o.id}/refund`).expect(502);
+    bank.down = false;
+    const again = await Promise.all([1, 2].map(() => admin(o.staff.token).post(`/orders/${o.id}/refund`)));
+    expect(again.every((r) => r.body.order.paymentStatus === "refunded")).toBe(true);
+    expect((await row(o.id)).events.filter((e) => e.type === "refunded")).toHaveLength(1);
+  });
+
+  test("a second payment is refunded without touching the order", async () => {
+    const o = await paidOrder();
+    const second = bank.pay(o.payment.orderId);
+    await webhook("payment.captured", second).expect(200);
+    const { order } = (await admin(o.staff.token).post(`/orders/${o.id}/refund`).expect(200)).body;
+    expect(order).toMatchObject({ status: "confirmed", paymentStatus: "paid" });
+    expect([bank.refunded.has(second.id), bank.refunded.has(o.paymentId)]).toEqual([true, false]);
+  });
+
+  test("a late payment for an older order is refunded when its replacement is already packed", async () => {
+    const [pack, { browser }] = [await onSale({ stock: 9 }), await signUp()];
+    const place = async () => {
+      await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 }).expect(200);
+      const { body } = await order(browser);
+      return { id: body.order.id as string, orderId: body.payment.orderId as string };
+    };
+    const old = await place();
+    await timeOut(old.id);
+    const kept = await place();
+    await webhook("payment.captured", bank.pay(kept.orderId)).expect(200);
+    await admin((await adminSession()).token).post(`/orders/${kept.id}/step`, { action: "pack", from: "confirmed" }).expect(200);
+    await webhook("payment.captured", bank.pay(old.orderId)).expect(200);
+    expect(await row(old.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due" });
+  });
+
+  test("shoppers can't", async () => {
+    const o = await paidOrder();
+    await o.browser.post(`/admin/orders/${o.id}/step`, { action: "pack", from: "confirmed" }).expect(401);
+    await o.browser.post(`/admin/orders/${o.id}/refund`).expect(401);
+  });
+});
+
 describe("a customer's orders", () => {
   test("newest first, without ones that came to nothing, and nobody else's", async () => {
     const [pack, { browser }] = [await onSale({ stock: 9 }), await signUp()];

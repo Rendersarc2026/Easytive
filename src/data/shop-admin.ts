@@ -31,7 +31,7 @@ export class StoreApiError extends Error {
   }
 }
 
-async function request(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object): Promise<Response> {
+async function request(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object, waitMs = 10_000): Promise<Response> {
   const res = await fetch(`${apiUrl(process.env)}/api/v1/admin${path}`, {
     method,
     headers: {
@@ -41,7 +41,7 @@ async function request(method: "GET" | "POST" | "PUT" | "DELETE", path: string, 
     },
     body: body && JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(waitMs),
   });
   if (res.status === 401) redirect("/admin/login");
   if (res.ok) return res;
@@ -87,12 +87,17 @@ export type OrderRow = Pick<Order, "id" | "number" | "createdAt" | "status" | "m
 export type AdminOrder = Order & {
   holdExpiresAt: string | null;
   skus: Record<string, string>;
-  events: { id: string; type: string; detail: string; createdAt: string }[];
-  payments: { id: string; status: string; method: string; amountPaise: number; providerOrderId: string | null; providerPaymentId: string | null }[];
+  events: { id: string; type: string; detail: string; createdAt: string; by: string | null }[];
+  payments: { id: string; status: string; method: string; amountPaise: number; providerOrderId: string | null; providerPaymentId: string | null; refundId: string }[];
 };
 
-export const listOrders = (query: Record<string, string>) => call<{ orders: OrderRow[]; refundsDue: number; next: number | null }>("GET", `/orders?${new URLSearchParams(query)}`);
+export const listOrders = (query: Record<string, string>) => call<{ orders: OrderRow[]; refundsDue: number; toPack: number; next: number | null }>("GET", `/orders?${new URLSearchParams(query)}`);
 export const getOrder = (id: string): Promise<AdminOrder | null> => call<{ order: AdminOrder }>("GET", `/orders/${encodeURIComponent(id)}`).then((res) => res.order, orNull);
+/** Both may wait for Razorpay, which can take a while to answer. */
+const REFUND_WAIT_MS = 45_000;
+export type OrderStep = { action: string; from: string; courier?: string; trackingNumber?: string; cashReceived?: boolean; reason?: string };
+export const stepOrder = (id: string, step: OrderStep) => call<object>("POST", `/orders/${encodeURIComponent(id)}/step`, step, REFUND_WAIT_MS);
+export const refundOrder = (id: string) => call<object>("POST", `/orders/${encodeURIComponent(id)}/refund`, {}, REFUND_WAIT_MS);
 export const getInvoice = (id: string): Promise<Response | null> => request("GET", `/orders/${encodeURIComponent(id)}/invoice.pdf`).catch(orNull);
 
 // ---- Settings ------------------------------------------------------------------------

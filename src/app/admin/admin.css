@@ -232,6 +232,8 @@
 
 .a-cards {
   display: grid;
+  /* Not wider than the page: a wide table scrolls inside its card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -1677,4 +1679,53 @@ html:has(.a-shell[data-menu="open"]) {
 .bp-head + .a-form,
 .pa-facts {
   margin-top: 18px;
+}
+
+/* ---- An order's next step -------------------------------------------------------- */
+
+.pa-steps {
+  display: grid;
+  gap: 14px;
+}
+
+.pa-steps > :is(h2, p) {
+  margin: 0;
+}
+
+.pa-stepfields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.pa-steps summary {
+  width: fit-content;
+  padding-block: 6px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.pa-steps details .a-form {
+  margin-top: 8px;
+}
+
+.pa-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pa-choice .a-check {
+  min-height: 32px;
+  font-size: 15px;
+}
+
+.pa-alert .a-form {
+  margin-top: 10px;
 }

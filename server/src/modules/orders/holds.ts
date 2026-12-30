@@ -9,6 +9,9 @@ import { issueInvoice } from "../invoices/invoices.service.js";
 export type Tx = Prisma.TransactionClient;
 export type Line = { variantId: string; quantity: number };
 
+/** Statuses of an order that is paid for, or accepted for cash, and not cancelled. */
+export const STANDING = ["confirmed", "packed", "shipped", "delivered"];
+
 export const orderCode = (number: number) => `ET${number}`;
 
 export const lockPacks = (tx: Tx, ids: string[]) => tx.$queryRaw`select 1 from shop.product_variant where id = any(${ids}::uuid[]) order by id for update`;
@@ -20,7 +23,7 @@ export async function lockOrder(tx: Tx, id: string) {
 }
 export type LockedOrder = Awaited<ReturnType<typeof lockOrder>>;
 
-export const note = (tx: Tx, orderId: string, type: string, detail = "") => tx.orderEvent.create({ data: { orderId, type, detail } });
+export const note = (tx: Tx, orderId: string, type: string, detail = "", actorId: string | null = null) => tx.orderEvent.create({ data: { orderId, type, detail, actorId } });
 
 /** Takes every line out of stock, or none and returns false. Lock the packs first. */
 export async function takeStock(tx: Tx, lines: Line[], orderNumber: number): Promise<boolean> {
@@ -36,13 +39,15 @@ async function move(tx: Tx, variantId: string, delta: number, reason: "ordered" 
   await tx.stockMovement.create({ data: { variantId, delta, stockAfter: stock, reason, note: `Order ${orderCode(orderNumber)}` } });
 }
 
-/** Lets an unpaid order go: stock and coupon are free again. */
-export async function release(tx: Tx, order: LockedOrder, why: string): Promise<void> {
+type Ending = { as: "expired" | "cancelled"; actorId: string | null };
+
+/** Lets an order go, unpaid or cancelled by staff: stock and coupon are free again. */
+export async function release(tx: Tx, order: LockedOrder, why: string, { as, actorId }: Ending = { as: "expired", actorId: null }): Promise<void> {
   await lockPacks(tx, order.items.map((i) => i.variantId));
   for (const i of order.items) await move(tx, i.variantId, i.quantity, "released", order.number);
   await tx.couponRedemption.updateMany({ where: { orderId: order.id }, data: { isActive: false } });
-  await tx.order.update({ where: { id: order.id }, data: { status: "expired", holdsStock: false, holdExpiresAt: null } });
-  await note(tx, order.id, "expired", why);
+  await tx.order.update({ where: { id: order.id }, data: { status: as, holdsStock: false, holdExpiresAt: null } });
+  await note(tx, order.id, as, why, actorId);
 }
 
 /** Its stock is taken and its payment (if online) is in: the order stands. */

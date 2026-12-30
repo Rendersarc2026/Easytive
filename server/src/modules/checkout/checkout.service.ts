@@ -8,7 +8,7 @@ import type { Shopper } from "../../middleware/shopper.js";
 import type { PaymentProvider } from "../../providers/razorpay.js";
 import { rememberAddress, type DeliveryAddress } from "../addresses/addresses.js";
 import { findCart, viewCart } from "../cart/cart.service.js";
-import { confirm, lockOrder, lockPacks, note, orderCode, release, takeStock, type Tx } from "../orders/holds.js";
+import { confirm, lockOrder, lockPacks, note, orderCode, release, STANDING, takeStock, type Tx } from "../orders/holds.js";
 import { readSettings, type Settings } from "../settings/settings.service.js";
 import { applyCoupon, lockCoupon, UNKNOWN_COUPON } from "./coupons.js";
 import { shareDiscount, totals, type Method, type Totals } from "./totals.js";
@@ -83,7 +83,7 @@ async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, emai
       await tx.$queryRaw`select 1 from shop.cart where id = ${cartId}::uuid for update`;
 
       // Asked again because the answer got lost: it is confirmed already, and the bag is empty.
-      const done = await tx.order.findFirst({ where: { cartId, requestId: input.requestId, status: "confirmed" } });
+      const done = await tx.order.findFirst({ where: { cartId, requestId: input.requestId, status: { in: STANDING } } });
       if (done) return done;
 
       const waiting = await tx.order.findFirst({ where: { cartId, status: "pending" }, select: { id: true } });

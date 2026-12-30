@@ -42,6 +42,7 @@ export function ConfirmButton({
   title,
   message,
   confirmLabel,
+  keepLabel = "Cancel",
   pendingLabel = "Working…",
   danger = false,
   className = "a-btn small subtle",
@@ -50,6 +51,8 @@ export function ConfirmButton({
   title: string;
   message?: string;
   confirmLabel: string;
+  /** The button that does nothing. Name it when "Cancel" could be misread. */
+  keepLabel?: string;
   /** Shown in the button while the action runs. Text, or a <Spinner> for icon buttons. */
   pendingLabel?: ReactNode;
   danger?: boolean;
@@ -80,7 +83,7 @@ export function ConfirmButton({
         <div className="a-confirm-actions">
           {/* First in the DOM, so it gets focus when the dialog opens: the safe choice. */}
           <button type="button" className="a-btn small ghost" command="close" commandfor={id}>
-            Cancel
+            {keepLabel}
           </button>
           {/* Closing first, then the click carries on and submits the form. */}
           <button type="submit" className={`a-btn small${danger ? " danger" : ""}`} onClick={() => dialog.current?.close()}>

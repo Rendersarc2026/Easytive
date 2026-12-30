@@ -98,7 +98,7 @@ function Found({ id, orderKey }: { id: string; orderKey?: string }) {
               </li>
             ))}
           </ul>
-          <TotalsList totals={order.totals} totalLabel={order.paymentStatus === "paid" ? "Total paid" : order.method === "cod" && order.status === "confirmed" ? "To pay on delivery" : "Total"} />
+          <TotalsList totals={order.totals} totalLabel={order.paymentStatus === "paid" ? "Total paid" : order.method === "cod" && order.status !== "cancelled" ? "To pay on delivery" : "Total"} />
         </section>
         <aside className="bag-sum">
           <h2>Delivery to</h2>
@@ -112,7 +112,7 @@ function Found({ id, orderKey }: { id: string; orderKey?: string }) {
             <br />
             +91 {order.address.phone}
           </address>
-          {order.invoice && <InvoiceButton order={order} orderKey={orderKey} />}
+          {order.invoice && order.status !== "cancelled" && <InvoiceButton order={order} orderKey={orderKey} />}
           {customer && (
             <Link className="text-btn" href="/account">
               All your orders
@@ -132,6 +132,49 @@ function Heading({ order: o, waiting }: { order: Order; waiting: boolean }) {
         <p>
           Your order is confirmed. {o.method === "cod" && "Please keep the amount ready for the courier. "}We’ve sent the details to {o.email}.
         </p>
+      </>
+    );
+  }
+  if (o.status === "packed") {
+    return (
+      <>
+        <h1>Your order is packed</h1>
+        <p>It goes to the courier next.</p>
+      </>
+    );
+  }
+  if (o.status === "shipped") {
+    return (
+      <>
+        <h1>Your order is on its way</h1>
+        <p>
+          Delivered by: {o.courier}.{o.trackingNumber && ` Tracking number: ${o.trackingNumber}.`}
+          {o.method === "cod" && " Please keep the amount ready."}
+        </p>
+      </>
+    );
+  }
+  if (o.status === "delivered") {
+    return (
+      <>
+        <h1>Your order was delivered</h1>
+        <p>If anything isn’t right, contact us and quote order {o.number}.</p>
+      </>
+    );
+  }
+  if (o.paymentStatus === "refunded") {
+    return (
+      <>
+        <h1>{o.status === "cancelled" ? "This order was cancelled" : "This payment was refunded"}</h1>
+        <p>We’ve sent your money back to the way you paid. Banks usually take 5 to 7 working days to show it.</p>
+      </>
+    );
+  }
+  if (o.status === "cancelled") {
+    return (
+      <>
+        <h1>This order was cancelled</h1>
+        <p>{o.paymentStatus === "refund_due" ? `We’re sending your money back. You don’t need to do anything. Quote order ${o.number} if you contact us.` : "There is nothing to pay."}</p>
       </>
     );
   }

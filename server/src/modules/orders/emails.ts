@@ -3,7 +3,7 @@ import type { Db } from "../../db.js";
 import { rupees } from "../../lib/rupees.js";
 import type { SendEmail } from "../../providers/email.js";
 import { STATES } from "../../shared/states.js";
-import { orderCode } from "./holds.js";
+import { orderCode, STANDING } from "./holds.js";
 
 type Mailer = { send: SendEmail; siteUrl: string; logger: Logger };
 const DAY = 86_400_000;
@@ -17,7 +17,7 @@ const CLAIM_MS = 10 * 60_000;
 export async function sendConfirmations(db: Db, { send, siteUrl, logger }: Mailer, only?: string): Promise<void> {
   const unclaimed = { emailedAt: null, OR: [{ emailingAt: null }, { emailingAt: { lt: new Date(Date.now() - CLAIM_MS) } }] };
   const owed = await db.order.findMany({
-    where: { ...(only && { id: only }), status: "confirmed", ...unclaimed, confirmedAt: { gt: new Date(Date.now() - 3 * DAY) } },
+    where: { ...(only && { id: only }), status: { in: STANDING }, ...unclaimed, confirmedAt: { gt: new Date(Date.now() - 3 * DAY) } },
     orderBy: { confirmedAt: "asc" },
     take: 20,
     include: { items: { orderBy: { position: "asc" } } },

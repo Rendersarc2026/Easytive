@@ -6,6 +6,18 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: order statuses, cancelling and refunds (Phase 4, first part)
+
+**Added:** on an order's admin page, staff can mark it packed, shipped (courier and tracking number) and delivered, go back one step, or cancel it with a reason. Cancelling puts the stock back, frees the coupon and refunds an online payment through Razorpay. A refund that can't be sent stays due, with a button to try again. Cash on delivery asks whether the cash was received. The history shows who did each step. Customers see the status and tracking number on their order page and in their account.
+
+**Rules:** steps can't be skipped, and an order can't be cancelled once shipped. Only whole payments are refunded. Cancelling does not make a credit note for the invoice: ask the accountant what is needed.
+
+**Not yet:** Razorpay's message that a refund later failed is not read. Emails about each step come in Phase 5.
+
+**Changed:** migration `20261230094753_order_steps`. The admin order page no longer runs off the side of a phone.
+
+**Checked:** 205 API tests (9 new), lint, typechecks, build with the shop off, and a browser run with a real refund in Razorpay's test mode, asked for twice and sent once.
+
 ## 30 December 2026: orders on the account page
 
 **Changed:** `/account` lists the customer's orders, newest first, each opening its own page (`GET /api/v1/orders`). Brought forward from Phase 4. Orders that were never paid for are left out; money to be refunded is shown. Orders placed as a guest are not listed: their email link still opens them.

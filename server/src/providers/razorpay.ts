@@ -12,6 +12,8 @@ export type PaymentProvider = {
   getPayment: (paymentId: string) => Promise<ProviderPayment>;
   listPayments: (providerOrderId: string) => Promise<ProviderPayment[]>;
   capture: (payment: ProviderPayment) => Promise<ProviderPayment>;
+  /** Sends all of a payment back, once however often it is asked. The refund's id, or null if it had already been sent back. */
+  refund: (paymentId: string) => Promise<string | null>;
   /** Was this return from the pop-up signed by Razorpay, for this order? */
   signedReturn: (providerOrderId: string, paymentId: string, signature: string) => boolean;
   signedWebhook: (body: Buffer, signature: string) => boolean;
@@ -33,10 +35,10 @@ type Keys = { keyId: string; keySecret: string; webhookSecret: string | undefine
 export function razorpay({ keyId, keySecret, webhookSecret }: Keys): PaymentProvider {
   const auth = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
 
-  async function call(method: "GET" | "POST", path: string, body?: object): Promise<unknown> {
+  async function call(method: "GET" | "POST", path: string, body?: object, headers?: Record<string, string>): Promise<unknown> {
     const res = await fetch(`https://api.razorpay.com/v1${path}`, {
       method,
-      headers: { Authorization: auth, ...(body && { "Content-Type": "application/json" }) },
+      headers: { Authorization: auth, ...(body && { "Content-Type": "application/json" }), ...headers },
       ...(body && { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -70,6 +72,20 @@ export function razorpay({ keyId, keySecret, webhookSecret }: Keys): PaymentProv
         // Captured by itself a moment earlier is just as good.
         const now = await getPayment(payment.id);
         if (now.status === "captured") return now;
+        throw err;
+      }
+    },
+    async refund(paymentId) {
+      const path = `/payments/${encodeURIComponent(paymentId)}`;
+      try {
+        const answer = await call("POST", `${path}/refund`, { speed: "normal" }, { "X-Refund-Idempotency": `refund-${paymentId}` });
+        const { id, status } = z.object({ id: z.string().min(1), status: z.string() }).parse(answer);
+        if (status === "failed") throw new Error("Razorpay: the refund failed");
+        return id;
+      } catch (err) {
+        // Sent back earlier, for example in their dashboard, is just as good.
+        const { refund_status } = z.object({ refund_status: z.string().nullish() }).parse(await call("GET", path));
+        if (refund_status === "full") return null;
         throw err;
       }
     },

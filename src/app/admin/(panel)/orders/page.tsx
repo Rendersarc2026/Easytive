@@ -5,15 +5,19 @@ import { listOrders } from "@/data/shop-admin";
 import { requireUser } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
-import { paymentLabel, statusLabel, when } from "./labels";
+import { paymentLabel, STATUSES, when } from "./labels";
 
 export const metadata: Metadata = { title: "Orders" };
 
 const FILTERS = [
   ["", "All"],
-  ["confirmed", "Confirmed"],
+  ["confirmed", "To pack"],
+  ["packed", "Packed"],
+  ["shipped", "Shipped"],
+  ["delivered", "Delivered"],
   ["pending", "Waiting for payment"],
   ["expired", "Not completed"],
+  ["cancelled", "Cancelled"],
   ["refund", "To refund"],
 ];
 
@@ -80,7 +84,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   </td>
                   <td>{o.count}</td>
                   <td className="pa-num">{formatPaise(o.totalPaise)}</td>
-                  <td>{statusLabel(o)}</td>
+                  <td>{STATUSES[o.status]}</td>
                   <td>
                     <span className={o.refundDue ? "pa-count out" : undefined}>{paymentLabel(o)}</span>
                   </td>

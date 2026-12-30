@@ -61,6 +61,22 @@ describe("settings", () => {
     expect((await buyWithCash({ pricePaise: 150_000 })).res.body.error.message).toBe("Cash on delivery is for orders up to Rs. 1,000.");
   });
 
+  test("cash is marked received on delivery, or later, and undone with it; cancelling refunds nothing", async () => {
+    const step = async (id: string, body: object) => (await api.post(`/orders/${id}/step`, body).expect(200)).body.order;
+    const { id } = (await buyWithCash()).res.body.order;
+    await step(id, { action: "pack", from: "confirmed" });
+    await step(id, { action: "ship", from: "packed", courier: "Own delivery", trackingNumber: "" });
+    await api.post(`/orders/${id}/step`, { action: "deliver", from: "shipped" }).expect(400);
+    expect(await step(id, { action: "deliver", from: "shipped", cashReceived: false })).toMatchObject({ status: "delivered", paymentStatus: "unpaid" });
+    expect(await step(id, { action: "cash", from: "delivered" })).toMatchObject({ paymentStatus: "paid" });
+    await api.post(`/orders/${id}/step`, { action: "cash", from: "delivered" }).expect(409);
+    expect(await step(id, { action: "undo", from: "delivered" })).toMatchObject({ status: "shipped", paymentStatus: "unpaid" });
+
+    const { pack, res } = await buyWithCash();
+    expect(await step(res.body.order.id, { action: "cancel", from: "confirmed", reason: "Wrong address" })).toMatchObject({ status: "cancelled", paymentStatus: "unpaid" });
+    expect(await pack.stock()).toBe(20);
+  });
+
   test("a PIN code on the list is not served", async () => {
     await api.put("/settings", { ...DEFAULTS, delivery: { ...DEFAULTS.delivery, blockedPincodes: ["695001"] }, cod: { enabled: true, feePaise: 0, maxOrderPaise: 100_000 } }).expect(200);
     const { browser, pack, res } = await buyWithCash({}, { pincode: "695001" });

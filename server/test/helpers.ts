@@ -19,6 +19,7 @@ export const WEBHOOK_SECRET = "webhook-secret-for-tests";
 export const bank = {
   payments: new Map<string, ProviderPayment>(),
   orders: new Map<string, number>(),
+  refunded: new Map<string, number>(),
   down: false,
   /** A shopper pays. By default the full amount of that order, collected. */
   pay(orderId: string, over: Partial<ProviderPayment> = {}): ProviderPayment {
@@ -43,6 +44,12 @@ const provider: PaymentProvider = {
     const captured = { ...payment, status: "captured" };
     bank.payments.set(payment.id, captured);
     return captured;
+  },
+  refund: async (id) => {
+    await online(null);
+    if (bank.refunded.has(id)) return null;
+    bank.refunded.set(id, bank.payments.get(id)!.amountPaise);
+    return `rfnd_${id}`;
   },
 };
 

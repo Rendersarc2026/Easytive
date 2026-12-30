@@ -40,7 +40,8 @@ const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "A
 
 function statusOf({ status, paymentStatus }: Order): string {
   if (paymentStatus === "refund_due") return "Refund on its way";
-  return { pending: "Waiting for payment", confirmed: "Confirmed", expired: "Not completed", cancelled: "Cancelled" }[status];
+  if (paymentStatus === "refunded") return status === "cancelled" ? "Cancelled and refunded" : "Refunded";
+  return { pending: "Waiting for payment", confirmed: "Confirmed", packed: "Packed", shipped: "On its way", delivered: "Delivered", expired: "Not completed", cancelled: "Cancelled" }[status];
 }
 
 export function OrderList({ page, problem, load }: Orders) {

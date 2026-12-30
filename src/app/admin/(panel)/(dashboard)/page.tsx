@@ -12,7 +12,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sh
 export default async function DashboardPage() {
   const user = await requireUser();
   const [counts, blogEdit] = await Promise.all([getPostCounts(), lastBlogEdit()]);
-  const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({ filter: "confirmed" })]) : [[], null];
+  const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({})]) : [[], null];
   const alerts = stockAlerts(products);
 
   const tiles = [
@@ -28,7 +28,7 @@ export default async function DashboardPage() {
           {
             href: "/admin/orders",
             title: "Orders",
-            stat: orders.orders.length ? `Latest: ${orders.orders[0].number}` : "No orders yet",
+            stat: `${orders.toPack} to pack`,
             line: orders.refundsDue ? `${orders.refundsDue} to refund` : "No refunds waiting",
           },
           {

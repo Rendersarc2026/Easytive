@@ -24,6 +24,8 @@ function view(o: Row) {
     address: { fullName: o.fullName, phone: o.phone, line1: o.line1, line2: o.line2, city: o.city, stateCode: o.stateCode, pincode: o.pincode },
     items: o.items.map((i) => ({ variantId: i.variantId, name: i.name, packName: i.packName, quantity: i.quantity, unitPricePaise: i.unitPricePaise })),
     totals: { subtotalPaise: o.subtotalPaise, discountPaise: o.discountPaise, shippingPaise: o.shippingPaise, codFeePaise: o.codFeePaise, totalPaise: o.totalPaise },
+    courier: o.courier,
+    trackingNumber: o.trackingNumber,
     couponCode: o.redemption?.coupon.code ?? null,
     invoice: o.invoice && { number: o.invoice.number, isSample: o.invoice.series === "sample" },
   };
@@ -54,7 +56,7 @@ export async function customerOrders(db: Db, customerId: string, before?: number
 
 // ---- Admin -------------------------------------------------------------------------
 
-export const ORDER_FILTERS = ["confirmed", "pending", "expired", "refund"] as const;
+export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "pending", "expired", "cancelled", "refund"] as const;
 const PAGE = 50;
 const owed = { some: { status: "refund_due" } } satisfies Prisma.PaymentListRelationFilter;
 
@@ -65,9 +67,10 @@ export async function listOrders(db: Db, { filter, before }: { filter?: (typeof 
     ...(filter === "refund" ? { payments: owed } : filter && { status: filter }),
     ...(before && { number: { lt: before } }),
   };
-  const [rows, refundsDue] = await Promise.all([
+  const [rows, refundsDue, toPack] = await Promise.all([
     db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } } } }),
     db.order.count({ where: { isActive: true, payments: owed } }),
+    db.order.count({ where: { isActive: true, status: "confirmed" } }),
   ]);
   const shown = rows.slice(0, PAGE);
   return {
@@ -85,6 +88,7 @@ export async function listOrders(db: Db, { filter, before }: { filter?: (typeof 
       totalPaise: o.totalPaise,
     })),
     refundsDue,
+    toPack,
     next: rows.length > PAGE ? shown.at(-1)!.number : null,
   };
 }
@@ -95,11 +99,14 @@ export async function adminOrder(db: Db, id: string) {
     include: { ...parts, events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, payments: { orderBy: { id: "asc" } } },
   });
   if (!order) throw missing();
+  const actors = [...new Set(order.events.flatMap((e) => e.actorId ?? []))];
+  const staff = actors.length ? await db.$queryRaw<{ id: string; email: string }[]>`select id::text, email from easytive.admin_users where id = any(${actors}::uuid[])` : [];
+  const emails = new Map(staff.map((s) => [s.id, s.email]));
   return {
     ...view(order),
     holdExpiresAt: order.holdExpiresAt,
     skus: Object.fromEntries(order.items.map((i) => [i.variantId, i.sku])),
-    events: order.events.map(({ id: eventId, type, detail, createdAt }) => ({ id: eventId, type, detail, createdAt })),
-    payments: order.payments.map((p) => ({ id: p.id, status: p.status, method: p.method, amountPaise: p.amountPaise, providerOrderId: p.providerOrderId, providerPaymentId: p.providerPaymentId, updatedAt: p.updatedAt })),
+    events: order.events.map(({ id: eventId, type, detail, createdAt, actorId }) => ({ id: eventId, type, detail, createdAt, by: actorId && (emails.get(actorId) ?? null) })),
+    payments: order.payments.map((p) => ({ id: p.id, status: p.status, method: p.method, amountPaise: p.amountPaise, providerOrderId: p.providerOrderId, providerPaymentId: p.providerPaymentId, refundId: p.refundId, updatedAt: p.updatedAt })),
   };
 }

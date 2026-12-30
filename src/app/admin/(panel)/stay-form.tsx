@@ -1,18 +1,20 @@
 "use client";
 
 import { startTransition, useActionState, useRef, type ReactNode, type SubmitEvent } from "react";
-import { Spinner } from "@/app/admin/buttons";
+import { ConfirmButton, Spinner } from "@/app/admin/buttons";
 
 // Form pieces shared by the shop's admin screens.
 
 export type FormState = { problem?: string; saved?: string };
+export type Confirm = { title: string; message: string; keepLabel?: string };
 export type Action = (state: FormState, fd: FormData) => Promise<FormState>;
 
 /**
  * A form that stays as typed when a save is refused. (React clears a form after
  * its `action` runs, which would lose a long product description to one typo.)
+ * With `confirm`, the button asks first.
  */
-export function StayForm({ action, label, busy, clear = false, children }: { action: Action; label: string; busy: string; clear?: boolean; children: ReactNode }) {
+export function StayForm({ action, label, busy, clear = false, confirm, children }: { action: Action; label: string; busy: string; clear?: boolean; confirm?: Confirm; children: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState<FormState, FormData>(async (previous, fd) => {
     const next = await action(previous, fd);
@@ -28,16 +30,22 @@ export function StayForm({ action, label, busy, clear = false, children }: { act
     <form ref={form} className="a-form" onSubmit={onSubmit}>
       {children}
       <div className="a-actions">
-        <button className="a-btn small" type="submit" disabled={pending}>
-          {pending ? (
-            <span className="a-pending">
-              <Spinner />
-              {busy}
-            </span>
-          ) : (
-            label
-          )}
-        </button>
+        {confirm && !pending ? (
+          <ConfirmButton className="a-btn small danger" title={confirm.title} message={confirm.message} keepLabel={confirm.keepLabel} confirmLabel={label} danger>
+            {label}
+          </ConfirmButton>
+        ) : (
+          <button className="a-btn small" type="submit" disabled={pending}>
+            {pending ? (
+              <span className="a-pending">
+                <Spinner />
+                {busy}
+              </span>
+            ) : (
+              label
+            )}
+          </button>
+        )}
         <span role="status" className="pa-saved">
           {!pending && state?.saved}
         </span>

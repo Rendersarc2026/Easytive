@@ -56,7 +56,7 @@ export function createApp(env: Env, services: StoreServices): Express {
 
   app.use("/api/v1/health", healthRoutes(db));
   app.use("/api/v1/products", productRoutes(db));
-  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(db));
+  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services));
 
   // Everything below acts for whoever the shop's cookies say is visiting.
   const cookies = shopCookies(env.NODE_ENV === "production");

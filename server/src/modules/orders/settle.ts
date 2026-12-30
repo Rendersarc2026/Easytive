@@ -3,7 +3,7 @@ import type { Db } from "../../db.js";
 import type { PaymentProvider, ProviderPayment } from "../../providers/razorpay.js";
 import { rupees } from "../../lib/rupees.js";
 import { limitReached, lockCoupon } from "../checkout/coupons.js";
-import { confirm, lockOrder, lockPacks, note, orderCode, takeStock } from "./holds.js";
+import { confirm, lockOrder, lockPacks, note, orderCode, STANDING, takeStock } from "./holds.js";
 
 /** How long an unpaid order's prices can still be paid. */
 const LATEST_MS = 24 * 3_600_000;
@@ -30,7 +30,7 @@ export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome>
       const order = await lockOrder(tx, row.orderId);
       if (await tx.payment.findFirst({ where: { provider: "razorpay", providerPaymentId: payment.id }, select: { id: true } })) return "already";
 
-      /** Money we hold and have no order for. A person has to send it back (Phase 4 adds the button). */
+      /** Money we hold and have no order for. Staff send it back with the button on the order. */
       const refund = async (why: string): Promise<Outcome> => {
         await tx.payment.create({ data: { ...mine, orderId: order.id, providerPaymentId: payment.id, amountPaise: Math.max(1, payment.amountPaise), method: payment.method, status: "refund_due" } });
         if (order.paymentStatus !== "paid") await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "refund_due" } });
@@ -45,7 +45,7 @@ export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome>
         if (order.status !== "expired" || Date.now() - order.createdAt.getTime() > LATEST_MS) return refund("Paid long after the order had closed");
         // Bought again since, or about to be: sending both would be the same goods twice.
         // Never matched by email, which a guest can type as they like.
-        const newer = await tx.order.findFirst({ where: { number: { gt: order.number }, status: { in: ["pending", "confirmed"] }, OR: [{ cartId: order.cartId }, ...(order.customerId ? [{ customerId: order.customerId }] : [])] }, select: { number: true } });
+        const newer = await tx.order.findFirst({ where: { number: { gt: order.number }, status: { in: ["pending", ...STANDING] }, OR: [{ cartId: order.cartId }, ...(order.customerId ? [{ customerId: order.customerId }] : [])] }, select: { number: true } });
         if (newer) return refund(`Paid after order ${orderCode(newer.number)} had taken its place`);
         await lockPacks(tx, order.items.map((i) => i.variantId));
         const redemption = await tx.couponRedemption.findUnique({ where: { orderId: order.id }, include: { coupon: true } });
@@ -82,6 +82,6 @@ export async function take(db: Db, provider: PaymentProvider, payment: ProviderP
 }
 
 export function logOutcome(logger: Logger, outcome: Outcome, from: string) {
-  if (outcome === "refund_due") logger.warn({ from }, "a payment needs to be refunded by hand");
+  if (outcome === "refund_due") logger.warn({ from }, "a payment needs to be refunded, on the order's admin page");
   else if (outcome === "unknown") logger.warn({ from }, "a payment that matches no order");
 }
