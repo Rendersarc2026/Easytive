@@ -9,7 +9,7 @@ import Clarity from "@microsoft/clarity";
 // read at build time, so redeploy after changing one. Loaded only on the site's
 // own address (SITE_URL's host), so Vercel's deployment URLs, preview links and
 // the robot that screenshots each deploy aren't counted as visitors, and never
-// on /admin or a customer's account and bag, so no third-party script runs next
+// on /admin or a customer's account, bag, checkout and orders, so no third-party script runs next
 // to a sign-in, an address or an admin session. Their
 // origins are allowed in next.config.ts's CSP.
 //  - Google Analytics 4: NEXT_PUBLIC_GA_ID, the "G-…" Measurement ID. GA's
@@ -30,7 +30,7 @@ function MicrosoftClarity({ projectId }: { projectId: string }) {
   return null;
 }
 
-const PRIVATE = /^\/(admin|account|bag)(\/|$)/;
+const PRIVATE = /^\/(admin|account|bag|checkout|order)(\/|$)/;
 
 const noSubscribe = () => () => {};
 

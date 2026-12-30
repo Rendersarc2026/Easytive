@@ -7,7 +7,7 @@ import { ShopError } from "@/lib/shop-client";
 type Send = (values: Record<string, string>) => Promise<void>;
 
 /** A form that sends JSON, keeps what was typed, and puts the server's message beside the right field. */
-export function ShopForm({ send, label, busy, children }: { send: Send; label: string; busy: string; children: (problems: Record<string, string>) => ReactNode }) {
+export function ShopForm({ send, label, busy, disabled = false, children }: { send: Send; label: string; busy: string; disabled?: boolean; children: (problems: Record<string, string>) => ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<{ sending: boolean; problem: string; fields: Record<string, string> }>({ sending: false, problem: "", fields: {} });
 
@@ -35,7 +35,7 @@ export function ShopForm({ send, label, busy, children }: { send: Send; label: s
           {state.problem}
         </p>
       )}
-      <button className="btn btn-dark" type="submit" disabled={state.sending}>
+      <button className="btn btn-dark" type="submit" disabled={disabled || state.sending}>
         {state.sending ? busy : label}
       </button>
     </form>

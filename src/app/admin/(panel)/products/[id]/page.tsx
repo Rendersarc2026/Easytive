@@ -76,7 +76,7 @@ export default async function ProductAdminPage({ params }: PageProps<"/admin/pro
   );
 }
 
-const REASONS: Record<string, string> = { received: "New stock", returned: "Customer return", damaged: "Damaged or expired", correction: "Count corrected" };
+const REASONS: Record<string, string> = { received: "New stock", returned: "Customer return", damaged: "Damaged or expired", correction: "Count corrected", ordered: "Ordered", released: "Order not paid, put back" };
 const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 function StockHistory({ changes }: { changes: StockChange[] }) {

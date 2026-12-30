@@ -133,9 +133,12 @@ function Summary({ cart }: { cart: Cart }) {
         <dd>{formatPaise(cart.subtotalPaise)}</dd>
       </dl>
       <p className="pdp-small">Prices include all taxes.{remainingPaise > 0 && " Delivery is added at checkout."}</p>
-      <button className="btn btn-dark buy-add" type="button" disabled>
-        Checkout opens soon
-      </button>
+      {cart.count > 0 && (
+        // A full page load on purpose: checkout has its own security policy, which only a fresh page picks up.
+        <a className="btn btn-dark buy-add" href="/checkout">
+          Checkout
+        </a>
+      )}
     </section>
   );
 }

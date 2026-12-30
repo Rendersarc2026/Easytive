@@ -100,21 +100,26 @@ export function Addresses() {
   );
 }
 
-function AddressForm({ address: a, save, cancel }: { address?: Address; save: (body: object) => Promise<void>; cancel: () => void }) {
+/** Also used at checkout, where the PIN code decides whether we deliver. */
+export function AddressFields({ address: a, problems, onPincode }: { address?: Address; problems: Record<string, string>; onPincode?: (pincode: string) => void }) {
+  return (
+    <>
+      <Field name="fullName" label="Full name" required maxLength={80} autoComplete="name" defaultValue={a?.fullName} problem={problems.fullName} />
+      <Field name="phone" label="Mobile number" type="tel" required maxLength={20} autoComplete="tel" defaultValue={a?.phone} hint="For the courier." problem={problems.phone} />
+      <Field name="line1" label="House and street" required maxLength={120} autoComplete="address-line1" defaultValue={a?.line1} problem={problems.line1} />
+      <Field name="line2" label="Area or landmark" maxLength={120} autoComplete="address-line2" defaultValue={a?.line2} problem={problems.line2} />
+      <Field name="city" label="City or town" required maxLength={60} autoComplete="address-level2" defaultValue={a?.city} problem={problems.city} />
+      <Field name="stateCode" label="State" required options={states} defaultValue={a?.stateCode} problem={problems.stateCode} />
+      <Field name="pincode" label="PIN code" required maxLength={6} inputMode="numeric" autoComplete="postal-code" defaultValue={a?.pincode} problem={problems.pincode} onChange={onPincode && ((e) => onPincode(e.currentTarget.value.trim()))} />
+    </>
+  );
+}
+
+function AddressForm({ address, save, cancel }: { address?: Address; save: (body: object) => Promise<void>; cancel: () => void }) {
   return (
     <>
       <ShopForm label="Save address" busy="Saving…" send={save}>
-        {(problems) => (
-          <>
-            <Field name="fullName" label="Full name" required maxLength={80} autoComplete="name" defaultValue={a?.fullName} problem={problems.fullName} />
-            <Field name="phone" label="Mobile number" type="tel" required maxLength={20} autoComplete="tel" defaultValue={a?.phone} hint="For the courier." problem={problems.phone} />
-            <Field name="line1" label="House and street" required maxLength={120} autoComplete="address-line1" defaultValue={a?.line1} problem={problems.line1} />
-            <Field name="line2" label="Area or landmark" maxLength={120} autoComplete="address-line2" defaultValue={a?.line2} problem={problems.line2} />
-            <Field name="city" label="City or town" required maxLength={60} autoComplete="address-level2" defaultValue={a?.city} problem={problems.city} />
-            <Field name="stateCode" label="State" required options={states} defaultValue={a?.stateCode} problem={problems.stateCode} />
-            <Field name="pincode" label="PIN code" required maxLength={6} inputMode="numeric" autoComplete="postal-code" defaultValue={a?.pincode} problem={problems.pincode} />
-          </>
-        )}
+        {(problems) => <AddressFields address={address} problems={problems} />}
       </ShopForm>
       <button className="text-btn" type="button" onClick={cancel}>
         Cancel

@@ -64,3 +64,10 @@ test("the Prisma CLI refuses a remote database", () => {
   expect(output).toMatch(/Refusing to start/);
   expect(output).not.toContain("s3cret");
 }, 20_000);
+
+test("times are stored as the moment they were, whatever time zone the server keeps", async () => {
+  const moment = new Date("2026-06-01T12:00:00Z");
+  const { id } = await db.coupon.create({ data: { code: `T${Date.now()}`, kind: "fixed", value: 100, startsAt: moment } });
+  const [row] = await db.$queryRaw<{ epoch: number }[]>`select extract(epoch from starts_at)::float8 as epoch from shop.coupon where id = ${id}::uuid`;
+  expect(row!.epoch * 1000).toBe(moment.getTime());
+});

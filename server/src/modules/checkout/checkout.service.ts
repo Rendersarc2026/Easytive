@@ -10,7 +10,7 @@ import { rememberAddress, type DeliveryAddress } from "../addresses/addresses.js
 import { findCart, viewCart } from "../cart/cart.service.js";
 import { confirm, lockOrder, lockPacks, note, orderCode, release, takeStock, type Tx } from "../orders/holds.js";
 import { readSettings, type Settings } from "../settings/settings.service.js";
-import { lockCoupon, useCoupon } from "./coupons.js";
+import { lockCoupon, applyCoupon } from "./coupons.js";
 import { shareDiscount, totals, type Method, type Totals } from "./totals.js";
 
 const MINUTE = 60_000;
@@ -36,7 +36,7 @@ export async function quote(db: Db, provider: PaymentProvider | null, shopper: S
   let discountPaise = 0;
   if (couponCode && cart.count) {
     try {
-      const used = await useCoupon(db, couponCode, cart.subtotalPaise, shopper.customer?.email ?? null);
+      const used = await applyCoupon(db, couponCode, cart.subtotalPaise, shopper.customer?.email ?? null);
       discountPaise = used.discountPaise;
       coupon = { code: used.code, problem: null };
     } catch (err) {
@@ -91,7 +91,7 @@ async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, emai
 
       if (settings.delivery.blockedPincodes.includes(address.pincode)) throw new ApiError(409, "not_served", NOT_SERVED);
       if (couponCode) await lockCoupon(tx, couponCode);
-      const coupon = couponCode ? await useCoupon(tx, couponCode, cart.subtotalPaise, email) : null;
+      const coupon = couponCode ? await applyCoupon(tx, couponCode, cart.subtotalPaise, email) : null;
       const cost: Totals = totals({ subtotalPaise: cart.subtotalPaise, discountPaise: coupon?.discountPaise ?? 0, method, ...settings });
       if (cost.totalPaise !== expectedTotalPaise) throw new ApiError(409, "total_changed", `The total is now ${rupees(cost.totalPaise)}. Check it, then try again.`);
       const problem = method === "cod" && codProblem(settings, cost.totalPaise);

@@ -218,3 +218,37 @@
 .addresses { display: grid; gap: 20px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .addresses address { font-style: normal; line-height: 1.6; }
 .tag { margin-left: 10px; padding: 2px 8px; border-radius: 99px; background: var(--cloudy); font-size: 0.78rem; }
+
+/* ---- Checkout and order ---- */
+.checkout .shop-form { max-width: 34rem; gap: 32px; }
+.checkout .shop-form section { display: grid; justify-items: start; gap: 18px; width: 100%; padding-top: 24px; border-top: 1px solid var(--hair); }
+.checkout .shop-form h2, .bag-sum h2, .order-title { font-size: 1.5rem; }
+.checkout-guest { margin-bottom: 24px; color: var(--muted); }
+.checkout-guest a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.checkout .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.choices { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; border: 0; }
+.choices label { display: flex; gap: 12px; padding: 14px; border: 1px solid #8a877f; border-radius: 6px; line-height: 1.5; cursor: pointer; }
+.choices label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choices input, .tick input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ink); }
+.choices span { min-width: 0; overflow-wrap: anywhere; }
+.tick { display: flex; gap: 10px; padding-block: 8px; cursor: pointer; }
+.sum-lines { margin: 0; padding: 0; list-style: none; }
+.sum-lines li { display: flex; justify-content: space-between; gap: 20px; padding-block: 12px; border-bottom: 1px solid var(--hair); }
+.sum-lines li > :last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum-lines small { display: block; color: var(--muted); }
+.bag-sum > .text-btn { justify-self: start; }
+.bag dl.sum-totals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding-top: 14px; border-top: 0; font-size: 1rem; }
+.sum-totals div { display: flex; justify-content: space-between; gap: 20px; }
+.sum-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sum-totals div:last-child { padding-top: 12px; border-top: 1px solid var(--ink); font-size: 1.15rem; }
+.coupon { display: grid; gap: 6px; }
+.coupon label { font-size: 0.92rem; }
+.coupon > div { display: flex; gap: 8px; }
+.coupon input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #8a877f; border-radius: 6px; background: var(--white); font: inherit; text-transform: uppercase; }
+.coupon input[aria-invalid] { border-color: #96301f; }
+.bag-sum address { font-style: normal; line-height: 1.6; overflow-wrap: anywhere; }
+.bag-sum > .btn { justify-self: start; }
+.shop-head > .btn { justify-self: start; margin-top: 8px; }
+.checkout-wait { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: var(--pad); background: rgb(255 255 255 / 0.92); text-align: center; font-size: 1.15rem; }
+/* What it costs, and the coupon box, come before the Pay button on a phone too. */
+@media (max-width: 900px) { .checkout > .bag-sum { order: -1; padding-bottom: 12px; } }

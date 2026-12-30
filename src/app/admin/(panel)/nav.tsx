@@ -11,7 +11,13 @@ type NavLink = { href: string; label: string };
 const contentLinks: NavLink[] = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/blog", label: "Journal" },
-  ...(SHOP_ENABLED ? [{ href: "/admin/products", label: "Products" }] : []),
+  ...(SHOP_ENABLED
+    ? [
+        { href: "/admin/orders", label: "Orders" },
+        { href: "/admin/products", label: "Products" },
+        { href: "/admin/settings", label: "Shop settings" },
+      ]
+    : []),
 ];
 
 // The links on their own, with no active section when the pathname is unknown.

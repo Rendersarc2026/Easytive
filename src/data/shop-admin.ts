@@ -8,6 +8,8 @@ import { clientIp } from "@/lib/rate-limit";
 import { ADMIN_COOKIE } from "@/lib/session";
 import { apiUrl } from "@/lib/shop";
 import type { ProductBody } from "@/lib/product-form";
+import type { Settings } from "@/lib/settings-form";
+import type { Order } from "@/lib/shop-client";
 
 export type AdminVariant = { id: string; sku: string; name: string; pricePaise: number; mrpPaise: number; weightGrams: number | null; stock: number; lowStockAt: number };
 export type AdminProduct = Omit<ProductBody, "variants" | "category"> & {
@@ -29,7 +31,7 @@ export class StoreApiError extends Error {
   }
 }
 
-async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object): Promise<T> {
+async function request(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object): Promise<Response> {
   const res = await fetch(`${apiUrl(process.env)}/api/v1/admin${path}`, {
     method,
     headers: {
@@ -42,23 +44,26 @@ async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, 
     signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 401) redirect("/admin/login");
-  if (res.status === 204) return undefined as T;
-  const data = await res.json();
-  if (!res.ok) throw new StoreApiError(res.status, data.error?.code ?? "unknown", (data.error?.details ?? []).map((d: { path: string }) => d.path));
-  return data as T;
+  if (res.ok) return res;
+  const { error } = await res.json();
+  throw new StoreApiError(res.status, error?.code ?? "unknown", (error?.details ?? []).map((d: { path: string }) => d.path));
 }
+
+async function call<T>(...args: Parameters<typeof request>): Promise<T> {
+  const res = await request(...args);
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+/** Null when there is no such thing. A 400 is an address that isn't an id at all. */
+const orNull = (err: unknown): null => {
+  if (err instanceof StoreApiError && (err.status === 404 || err.status === 400)) return null;
+  throw err;
+};
 
 export const listProducts = async () => (await call<{ products: AdminProduct[] }>("GET", "/products")).products;
 
-export async function getAdminProduct(id: string): Promise<AdminProduct | null> {
-  try {
-    return (await call<{ product: AdminProduct }>("GET", `/products/${encodeURIComponent(id)}`)).product;
-  } catch (err) {
-    // 400: an address that isn't an id at all.
-    if (err instanceof StoreApiError && (err.status === 404 || err.status === 400)) return null;
-    throw err;
-  }
-}
+export const getAdminProduct = (id: string): Promise<AdminProduct | null> =>
+  call<{ product: AdminProduct }>("GET", `/products/${encodeURIComponent(id)}`).then((res) => res.product, orNull);
 
 export const createProduct = async (body: ProductBody) => (await call<{ product: AdminProduct }>("POST", "/products", body)).product;
 export const updateProduct = async (id: string, body: ProductBody) => (await call<{ product: AdminProduct }>("PUT", `/products/${id}`, body)).product;
@@ -75,3 +80,22 @@ export const stockAlerts = (products: AdminProduct[]) =>
   products
     .flatMap((p) => p.variants.filter((v) => v.stock <= v.lowStockAt).map((v) => ({ product: p.name, pack: v.name, stock: v.stock })))
     .sort((a, b) => a.stock - b.stock);
+
+// ---- Orders --------------------------------------------------------------------------
+
+export type OrderRow = Pick<Order, "id" | "number" | "createdAt" | "status" | "method" | "paymentStatus"> & { refundDue: boolean; fullName: string; city: string; count: number; totalPaise: number };
+export type AdminOrder = Order & {
+  holdExpiresAt: string | null;
+  skus: Record<string, string>;
+  events: { id: string; type: string; detail: string; createdAt: string }[];
+  payments: { id: string; status: string; method: string; amountPaise: number; providerOrderId: string | null; providerPaymentId: string | null }[];
+};
+
+export const listOrders = (query: Record<string, string>) => call<{ orders: OrderRow[]; refundsDue: number; next: number | null }>("GET", `/orders?${new URLSearchParams(query)}`);
+export const getOrder = (id: string): Promise<AdminOrder | null> => call<{ order: AdminOrder }>("GET", `/orders/${encodeURIComponent(id)}`).then((res) => res.order, orNull);
+export const getInvoice = (id: string): Promise<Response | null> => request("GET", `/orders/${encodeURIComponent(id)}/invoice.pdf`).catch(orNull);
+
+// ---- Settings ------------------------------------------------------------------------
+
+export const getSettings = async () => (await call<{ settings: Settings }>("GET", "/settings")).settings;
+export const saveSettings = (body: Settings) => call<object>("PUT", "/settings", body);

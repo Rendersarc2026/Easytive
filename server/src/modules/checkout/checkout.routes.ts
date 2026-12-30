@@ -1,4 +1,5 @@
 import express, { Router, type Request, type Response } from "express";
+import { ipKeyGenerator } from "express-rate-limit";
 import type { Logger } from "pino";
 import { z } from "zod";
 import type { Db } from "../../db.js";
@@ -45,7 +46,22 @@ const myOrder = (db: Db, id: string, req: Request, res: Response) => findOrderId
 export function checkoutRoutes(services: StoreServices): Router {
   const { db, provider, logger } = services;
   const router = Router();
-  router.post("/quote", endpoint({ body: quoteBody }, async ({ body }, _req, res) => void res.json(await quote(db, provider, shopperOf(res), body))));
+  router.post(
+    "/quote",
+    // Wrong codes only: many phones share one address, and most requests here are just a new total.
+    attemptLimiter({
+      windowMs: 15 * MINUTE,
+      limit: 30,
+      failuresOnly: true,
+      failed: (res) => res.locals.wrongCode === true,
+      key: (req) => ((req.body as { couponCode?: unknown } | undefined)?.couponCode ? ipKeyGenerator(req.ip ?? "") : null),
+    }),
+    endpoint({ body: quoteBody }, async ({ body }, _req, res) => {
+      const answer = await quote(db, provider, shopperOf(res), body);
+      res.locals.wrongCode = Boolean(answer.coupon?.problem);
+      res.json(answer);
+    }),
+  );
   router.post(
     "/",
     // Each order holds stock, so one visitor can't tie up the shop.

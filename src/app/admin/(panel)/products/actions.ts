@@ -11,9 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { uploadImage, UploadError } from "@/lib/media";
 import { readProductForm, readStockForm } from "@/lib/product-form";
 import { hit, limitKey } from "@/lib/rate-limit";
+import type { FormState } from "../stay-form";
 import { fieldProblems, problems } from "./problems";
-
-export type FormState = { problem?: string; saved?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const uuid = (fd: FormData, key: string) => {

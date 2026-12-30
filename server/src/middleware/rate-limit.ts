@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ApiError } from "./errors.js";
 
@@ -17,14 +17,15 @@ export const rateLimiter = (perMinute: number) =>
     },
   });
 
-type Attempts = { windowMs: number; limit: number; failuresOnly?: boolean; /** Default: the client's address. Null is not counted. */ key?: (req: Request) => string | null };
+type Attempts = { windowMs: number; limit: number; /** Count only answers of 400 and up, or those `failed` picks out. */ failuresOnly?: boolean; failed?: (res: Response) => boolean; /** Default: the client's address. Null is not counted. */ key?: (req: Request) => string | null };
 
 /** For routes worth guessing at: signing in, links by email. In memory too, so a restart forgives. */
-export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, key = (req) => ipKeyGenerator(req.ip ?? "") }: Attempts) =>
+export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, failed = (res) => res.statusCode >= 400, key = (req) => ipKeyGenerator(req.ip ?? "") }: Attempts) =>
   rateLimit({
     windowMs,
     limit,
     skipSuccessfulRequests: failuresOnly,
+    requestWasSuccessful: (_req, res) => !failed(res),
     standardHeaders: false,
     legacyHeaders: false,
     skip: (req) => key(req) === null,

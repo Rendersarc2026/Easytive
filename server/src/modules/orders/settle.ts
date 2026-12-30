@@ -2,7 +2,11 @@ import type { Logger } from "pino";
 import type { Db } from "../../db.js";
 import type { PaymentProvider, ProviderPayment } from "../../providers/razorpay.js";
 import { rupees } from "../../lib/rupees.js";
+import { limitReached, lockCoupon } from "../checkout/coupons.js";
 import { confirm, lockOrder, lockPacks, note, takeStock } from "./holds.js";
+
+/** How long an unpaid order's prices can still be paid. */
+const LATEST_MS = 24 * 3_600_000;
 
 export type Outcome = "confirmed" | "already" | "refund_due" | "unknown";
 
@@ -35,9 +39,16 @@ export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome>
       if (payment.amountPaise !== row.amountPaise || payment.currency !== "INR") return refund(`Paid ${payment.currency} ${payment.amountPaise / 100}, but the order costs ${rupees(row.amountPaise)}`);
       if (order.paymentStatus === "paid") return refund("Paid a second time");
       if (order.status !== "pending") {
-        // Paid after the hold ran out. The order can still stand if everything is there.
+        // Paid after the hold ran out. The order can still stand if everything it was promised is there.
+        if (order.status !== "expired" || Date.now() - order.createdAt.getTime() > LATEST_MS) return refund("Paid long after the order had closed");
         await lockPacks(tx, order.items.map((i) => i.variantId));
-        if (order.status !== "expired" || !(await takeStock(tx, order.items, order.number))) return refund("Paid after the stock was let go, and it has since sold");
+        const redemption = await tx.couponRedemption.findUnique({ where: { orderId: order.id }, include: { coupon: true } });
+        if (redemption) {
+          // Its use was given back, and may have been taken by another order since.
+          await lockCoupon(tx, redemption.coupon.code);
+          if (await limitReached(tx, redemption.coupon, redemption.email)) return refund("Paid after the time was up, and the coupon has since been used");
+        }
+        if (!(await takeStock(tx, order.items, order.number))) return refund("Paid after the stock was let go, and it has since sold");
         await tx.couponRedemption.updateMany({ where: { orderId: order.id }, data: { isActive: true } });
       }
       await tx.payment.update({ where: { id: row.id }, data: { status: "captured", providerPaymentId: payment.id, method: payment.method } });

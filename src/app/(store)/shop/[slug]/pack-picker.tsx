@@ -10,7 +10,7 @@ export function PackPicker({ variants }: { variants: Variant[] }) {
   const [id, setId] = useState((variants.find((v) => v.availability !== "sold_out") ?? variants[0]).id);
   const v = variants.find((x) => x.id === id) ?? variants[0];
   const soldOut = v.availability === "sold_out";
-  const { cart } = useShop();
+  const { cart, status } = useShop();
   const [adding, setAdding] = useState(false);
   const [result, setResult] = useState<{ added: string } | { problem: string } | null>(null);
   const add = async () => {
@@ -56,7 +56,7 @@ export function PackPicker({ variants }: { variants: Variant[] }) {
       ) : (
         <p className="buy-pack">{v.name}</p>
       )}
-      <button className="btn btn-dark buy-add" type="button" disabled={soldOut || adding} onClick={add}>
+      <button className="btn btn-dark buy-add" type="button" disabled={soldOut || adding || status === "loading"} onClick={add}>
         {soldOut ? "Sold out" : adding ? "Adding…" : "Add to bag"}
       </button>
       <div role="status" className="buy-result">

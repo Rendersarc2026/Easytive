@@ -32,18 +32,29 @@ const GA_SCRIPT = "https://www.googletagmanager.com";
 const GA_HITS = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
 const CLARITY = "https://*.clarity.ms https://c.bing.com";
 
-const csp = [
+/** `pay` adds Razorpay's pop-up, for /checkout only. */
+const csp = (pay = "") => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${GA_SCRIPT} ${CLARITY}${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${pay} ${GA_SCRIPT} ${CLARITY}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${GA_HITS} ${CLARITY}`,
+  `img-src 'self' data: blob: ${pay} ${GA_HITS} ${CLARITY}`,
   "font-src 'self'",
-  `connect-src 'self' ${GA_HITS} ${CLARITY}${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${pay} ${GA_HITS} ${CLARITY}${isDev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  `form-action 'self' ${pay}`,
+  ...(pay ? [`frame-src ${pay}`] : []),
   "frame-ancestors 'none'",
-].join("; ");
+].join("; ").replace(/ +/g, " ").replaceAll(" ;", ";");
+
+// Razorpay runs in a frame and opens the bank's page in a window that has to
+// report back, which same-origin would cut off.
+const RAZORPAY = "https://*.razorpay.com";
+const checkoutHeaders = [
+  { key: "Content-Security-Policy", value: csp(RAZORPAY) },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Permissions-Policy", value: `camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=()` },
+];
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -83,7 +94,9 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: [...securityHeaders, { key: "Content-Security-Policy", value: csp }] },
+      { source: "/:path*", headers: [...securityHeaders, { key: "Content-Security-Policy", value: csp() }] },
+      // The last match wins, so these replace the ones above.
+      ...(shopEnabled(process.env) ? [{ source: "/checkout", headers: checkoutHeaders }] : []),
     ];
   },
 };

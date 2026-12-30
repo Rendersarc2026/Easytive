@@ -16,6 +16,8 @@ const samples = [
 /** Adds any sample product that is missing. Existing ones, edited or deleted, are left alone. */
 export async function seed(db: Db): Promise<number> {
   let added = 0;
+  // A code to try at checkout. Admins get their own coupon screen in Phase 4.
+  await db.coupon.upsert({ where: { code: "TEST10" }, create: { code: "TEST10", kind: "percent", value: 10 }, update: {} });
   for (const [position, s] of samples.entries()) {
     if (await db.product.findUnique({ where: { slug: s.slug } })) continue;
     const [categorySlug, categoryName] = s.category;

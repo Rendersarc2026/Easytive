@@ -34,8 +34,7 @@ export const settingsShape = {
     })
     .refine((s) => !s.gstin || s.gstin.startsWith(s.stateCode), { path: ["gstin"], message: "The GSTIN belongs to another state." }),
 };
-const shape = z.object(settingsShape);
-export type Settings = z.output<typeof shape>;
+export type Settings = { [Group in keyof typeof settingsShape]: z.output<(typeof settingsShape)[Group]> };
 
 export const DEFAULTS: Settings = {
   delivery: { freeFromPaise: 99_900, chargePaise: 4_900, blockedPincodes: [] },

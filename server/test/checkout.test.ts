@@ -349,6 +349,43 @@ describe("coupons", () => {
     expect(await pack.stock()).toBe(19);
   });
 
+  test("an old order can't be paid late to use a coupon past its limit, or after a day", async () => {
+    const c = await coupon({ maxUsesPerEmail: 1 });
+    const email = newEmail();
+    const place = async () => {
+      const [pack, browser] = [await onSale({ stock: 5, pricePaise: 50_000 }), shopper()];
+      await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 });
+      const { body } = await order(browser, { email, couponCode: c.code });
+      return { pack, id: body.order.id as string, orderId: body.payment.orderId as string };
+    };
+    const first = await place();
+    await timeOut(first.id);
+    const second = await place();
+    await webhook("payment.captured", bank.pay(second.orderId)).expect(200);
+    await webhook("payment.captured", bank.pay(first.orderId)).expect(200);
+    expect(await row(second.id)).toMatchObject({ status: "confirmed" });
+    expect(await row(first.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due" });
+    expect(await first.pack.stock()).toBe(5);
+
+    // Yesterday's price is not kept open for ever.
+    const old = await waiting({ stock: 5 });
+    await timeOut(old.id);
+    await db.order.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 25 * 60 * MINUTE) } });
+    await webhook("payment.captured", bank.pay(old.payment.orderId)).expect(200);
+    expect(await row(old.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due" });
+  });
+
+  test("guessing codes is stopped; a right code and no code are not", async () => {
+    const [c, pack, browser] = [await coupon(), await onSale(), shopper()];
+    await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 });
+    const ask = (couponCode: string) => browser.post("/checkout/quote", { method: "razorpay", couponCode, pincode: "" });
+    for (let i = 0; i < 40; i += 1) expect((await ask(c.code)).status).toBe(200);
+    const wrong = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(`GUESS${i}`)));
+    expect(wrong.every((r) => r.status === 200)).toBe(true);
+    expect((await ask("GUESS99")).status).toBe(429);
+    expect((await ask("")).status).toBe(200);
+  });
+
   test("once per email address, a minimum, and dates", async () => {
     const [once, min, past] = [await coupon({ maxUsesPerEmail: 1 }), await coupon({ minSubtotalPaise: 60_000 }), await coupon({ endsAt: new Date(Date.now() - 1000) })];
     const email = newEmail();

@@ -27,5 +27,5 @@ export function ProductCard({ product: p, heading: Heading = "h2" }: { product: 
 /** Shown wherever sample products are, so nobody takes them for the real range. */
 export function SampleNote({ products }: { products: Product[] }) {
   if (!products.some((p) => p.isSample)) return null;
-  return <p className="sample-note">Sample products. Names, prices and details are not final, and nothing can be ordered yet.</p>;
+  return <p className="sample-note">Sample products. Names, prices and details are not final. Orders are for testing only.</p>;
 }

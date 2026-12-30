@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPostCounts, lastBlogEdit } from "@/data/blog";
-import { listProducts, stockAlerts } from "@/data/shop-admin";
+import { listOrders, listProducts, stockAlerts } from "@/data/shop-admin";
 import { requireUser } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 
@@ -12,7 +12,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sh
 export default async function DashboardPage() {
   const user = await requireUser();
   const [counts, blogEdit] = await Promise.all([getPostCounts(), lastBlogEdit()]);
-  const products = SHOP_ENABLED ? await listProducts() : [];
+  const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({ filter: "confirmed" })]) : [[], null];
   const alerts = stockAlerts(products);
 
   const tiles = [
@@ -23,8 +23,14 @@ export default async function DashboardPage() {
       line: blogEdit ? `Last edited ${when(blogEdit.at)}${blogEdit.email ? ` by ${blogEdit.email}` : ""}` : "No posts yet",
       view: "/journal",
     },
-    ...(SHOP_ENABLED
+    ...(orders
       ? [
+          {
+            href: "/admin/orders",
+            title: "Orders",
+            stat: orders.orders.length ? `Latest: ${orders.orders[0].number}` : "No orders yet",
+            line: orders.refundsDue ? `${orders.refundsDue} to refund` : "No refunds waiting",
+          },
           {
             href: "/admin/products",
             title: "Products",
@@ -50,11 +56,13 @@ export default async function DashboardPage() {
             <span className="a-tile-hint">{t.line}</span>
             <span className="a-tile-links">
               <Link className="a-btn small" href={t.href} prefetch={false}>
-                Edit
+                {t.view ? "Edit" : "Open"}
               </Link>
-              <a className="a-btn small ghost" href={t.view} target="_blank" rel="noreferrer">
-                View page
-              </a>
+              {t.view && (
+                <a className="a-btn small ghost" href={t.view} target="_blank" rel="noreferrer">
+                  View page
+                </a>
+              )}
             </span>
           </div>
         ))}

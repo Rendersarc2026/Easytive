@@ -1,89 +1,11 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useState, type ReactNode, type SubmitEvent } from "react";
-import { Spinner } from "@/app/admin/buttons";
+import { useRef, useState } from "react";
 import type { AdminProduct } from "@/data/shop-admin";
 import { faqsToText, ingredientsToText, STOCK_REASONS, toRupees } from "@/lib/product-form";
 import { PhotoField } from "../photo-field";
-import { addPhoto, saveProduct, saveStock, type FormState } from "./actions";
-
-type Action = (state: FormState, fd: FormData) => Promise<FormState>;
-
-/**
- * A form that stays as typed when a save is refused. (React clears a form after
- * its `action` runs, which would lose a long product description to one typo.)
- */
-function StayForm({ action, label, busy, clear = false, children }: { action: Action; label: string; busy: string; clear?: boolean; children: ReactNode }) {
-  const form = useRef<HTMLFormElement>(null);
-  const [state, run, pending] = useActionState<FormState, FormData>(async (previous, fd) => {
-    const next = await action(previous, fd);
-    if (clear && next?.saved) form.current?.reset();
-    return next;
-  }, {});
-  const onSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    startTransition(() => run(fd));
-  };
-  return (
-    <form ref={form} className="a-form" onSubmit={onSubmit}>
-      {children}
-      <div className="a-actions">
-        <button className="a-btn small" type="submit" disabled={pending}>
-          {pending ? (
-            <span className="a-pending">
-              <Spinner />
-              {busy}
-            </span>
-          ) : (
-            label
-          )}
-        </button>
-        <span role="status" className="pa-saved">
-          {!pending && state?.saved}
-        </span>
-      </div>
-      {!pending && state?.problem && (
-        <p className="a-error" role="alert">
-          {state.problem}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function Field({ id, label, hint, required, children }: { id: string; label: string; hint?: string; required?: boolean; children: ReactNode }) {
-  return (
-    <div className="a-field">
-      <label className="a-label" htmlFor={id}>
-        {label}
-        {required && (
-          <span className="a-req" aria-hidden>
-            {" "}
-            *
-          </span>
-        )}
-      </label>
-      {children}
-      {hint && (
-        <span className="a-cardhint" id={`${id}-hint`}>
-          {hint}
-        </span>
-      )}
-    </div>
-  );
-}
-
-type Text = { name: string; label: string; value?: string | number | null; hint?: string; required?: boolean; max?: number; rows?: number; numeric?: boolean; list?: string };
-function TextField({ name, label, value, hint, required, max, rows, numeric, list }: Text) {
-  const id = `p-${name}`;
-  const shared = { id, name, defaultValue: value ?? "", required, maxLength: max, "aria-describedby": hint ? `${id}-hint` : undefined };
-  return (
-    <Field id={id} label={label} hint={hint} required={required}>
-      {rows ? <textarea className="a-input" rows={rows} {...shared} /> : <input className="a-input" inputMode={numeric ? "numeric" : undefined} list={list} {...shared} />}
-    </Field>
-  );
-}
+import { Field, StayForm, TextField, type Action } from "../stay-form";
+import { addPhoto, saveProduct, saveStock } from "./actions";
 
 function Packs({ variants }: { variants: AdminProduct["variants"] }) {
   const nextKey = useRef(0);

@@ -23,6 +23,21 @@ export type CartItem = {
 };
 export type Cart = { items: CartItem[]; count: number; subtotalPaise: number; freeDelivery: { fromPaise: number; remainingPaise: number } };
 export type Customer = { email: string; name: string };
+export type Totals = { subtotalPaise: number; discountPaise: number; shippingPaise: number; codFeePaise: number; totalPaise: number };
+export type Order = {
+  id: string;
+  number: string;
+  status: "pending" | "confirmed" | "expired" | "cancelled";
+  method: "razorpay" | "cod";
+  paymentStatus: "unpaid" | "paid" | "refund_due";
+  createdAt: string;
+  email: string;
+  address: Omit<Address, "id" | "isDefault">;
+  items: { variantId: string; name: string; packName: string; quantity: number; unitPricePaise: number }[];
+  totals: Totals;
+  couponCode: string | null;
+  invoice: { number: string; isSample: boolean } | null;
+};
 export type Address = { id: string; fullName: string; phone: string; line1: string; line2: string; city: string; stateCode: string; pincode: string; isDefault: boolean };
 type Me = { customer: Customer | null; cart: Cart; wishlist: string[] | null };
 type Shop = { status: "loading" | "ready" | "failed"; customer: Customer | null; cart: Cart | null; saved: string[] };
@@ -47,13 +62,19 @@ function update(change: Partial<Shop>) {
   listeners.forEach((tell) => tell());
 }
 
-export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object): Promise<T> {
-  let res: Response;
+/** `orderKey` opens an order without signing in. It goes in a header, never in an address that might be logged. */
+export async function send(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object, orderKey?: string): Promise<Response> {
+  const headers = { ...(body && { "Content-Type": "application/json" }), ...(orderKey && { "X-Order-Key": orderKey }) };
   try {
-    res = await fetch(`/api/v1${path}`, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+    // Longer than the shop itself waits for the payment service.
+    return await fetch(`/api/v1${path}`, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
   } catch {
     throw new ShopError("We couldn't reach the shop. Check your connection and try again.", "offline");
   }
+}
+
+export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: object, orderKey?: string): Promise<T> {
+  const res = await send(method, path, body, orderKey);
   const data = await res.json().catch(() => null);
   if (res.ok) return data as T;
   const error = data?.error as { code: string; message: string; details?: { path: string; message: string }[] } | undefined;
