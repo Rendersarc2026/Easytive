@@ -102,7 +102,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Money is whole paise. Totals come from `quote` / `placeOrder` in `server/src/modules/checkout`; the browser's figure is only compared, never charged.
 - Only `settle()` (`server/src/modules/orders/settle.ts`) may mark an online order paid, and only with a payment fetched from Razorpay or in a signed webhook. Change stock, status and coupons through `holds.ts`; lock in the order cart, order, packs, coupon.
 - API routes under `/admin` are for owners unless `staffLimits` (`src/middleware/admin-session.ts`) names them.
-- Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page.
+- Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page. Row buttons are icons with a tooltip: `RowLink` and `RowButton` (`row-action.tsx`).
 - Staff move orders through `takeStep` and return money through `sendRefunds` (`server/src/modules/orders/steps.ts`). For "a live order" use `STANDING` (`holds.ts`), never `status === "confirmed"`, which now means "not packed yet".
 - Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
 - An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.

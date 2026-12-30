@@ -6,7 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
-import { RowSwitch } from "../row-action";
+import { RowActions, RowButton, RowLink } from "../row-action";
 import { setProductShown } from "../row-actions";
 import { StockCount } from "./product-form";
 
@@ -80,16 +80,22 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                   </td>
                   <td>{p.isLive ? "Showing" : "Hidden"}</td>
                   <td>
-                    <div className="pa-rowactions">
-                      <Link className="a-btn small ghost" href={`/admin/products/${p.id}`} prefetch={false} aria-label={`Edit ${p.name}`}>
-                        Edit
-                      </Link>
-                      {p.isLive ? (
-                        <RowSwitch action={setProductShown} id={p.id} on={false} label="Hide" confirm={{ title: `Hide ${p.name}?`, message: "It leaves the shop, and nobody can buy it. You can show it again later.", mild: true }} />
-                      ) : (
-                        <RowSwitch action={setProductShown} id={p.id} on label="Show" confirm={{ title: `Show ${p.name} in the shop?`, message: "Customers can see it, and buy it while it is in stock.", mild: true }} />
-                      )}
-                    </div>
+                    <RowActions>
+                      <RowLink icon="edit" label="Edit" of={p.name} href={`/admin/products/${p.id}`} />
+                      <RowButton
+                        icon={p.isLive ? "hide" : "view"}
+                        label={p.isLive ? "Hide from shop" : "Show in shop"}
+                        of={p.name}
+                        action={setProductShown}
+                        fields={{ id: p.id, to: p.isLive ? "off" : "on" }}
+                        confirm={
+                          p.isLive
+                            ? { title: `Hide ${p.name}?`, message: "It leaves the shop, and nobody can buy it. You can show it again later.", mild: true }
+                            : { title: `Show ${p.name} in the shop?`, message: "Customers can see it, and buy it while it is in stock.", mild: true }
+                        }
+                      />
+                      {p.isLive && <RowLink icon="shop" label="Open in shop" of={p.name} href={`/shop/${p.slug}`} newTab />}
+                    </RowActions>
                   </td>
                 </tr>
               ))}

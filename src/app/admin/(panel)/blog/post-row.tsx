@@ -1,14 +1,14 @@
 import Image from "next/image";
 import { ConfirmButton, Spinner, SubmitButton } from "@/app/admin/buttons";
+import { Tip } from "@/app/admin/tip";
 import { bodyToText, type BlogPost } from "@/data/blog";
 import { deleteArticle, saveArticle } from "../actions";
+import { Icon } from "../icons";
 import { PhotoField } from "../photo-field";
 
 // One post in the admin list, and the form fields shared by "edit post" and
 // "new post". Rendered by the page for the first 9 posts and by the
 // load-more server function for the rest, so every row is identical.
-
-const icon = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
 const Req = () => (
   <span className="a-req" aria-hidden>
@@ -190,27 +190,25 @@ export function PostRow({ post: d }: { post: BlogPost }) {
       </details>
       <div className="bp-side">
         {d.slug && (
-          <a className="bp-icon" href={`/journal/${d.slug}`} target="_blank" rel="noreferrer" title="View on site">
-            <svg {...icon}>
-              <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-            </svg>
-            <span className="a-sr">View on site</span>
-          </a>
+          <Tip text="View on site">
+            <a className="bp-icon" href={`/journal/${d.slug}`} target="_blank" rel="noreferrer" aria-label={`View on site: ${d.title}`}>
+              <Icon name="shop" />
+            </a>
+          </Tip>
         )}
         <form action={deleteArticle}>
           <input type="hidden" name="id" value={d.id} />
           <ConfirmButton
             className="bp-icon danger"
+            tip="Delete"
+            name={`Delete: ${d.title || "untitled post"}`}
             title={`Delete "${d.title || "this post"}"?`}
             message="It comes off the blog and this list straight away. It's kept in the database, so it can be restored there if needed."
             confirmLabel="Delete"
             pendingLabel={<Spinner label="Deleting" />}
             danger
           >
-            <svg {...icon}>
-              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-            </svg>
-            <span className="a-sr">Delete</span>
+            <Icon name="remove" />
           </ConfirmButton>
         </form>
       </div>

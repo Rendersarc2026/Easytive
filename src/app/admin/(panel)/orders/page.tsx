@@ -8,7 +8,7 @@ import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
 import { SearchBox } from "../search-box";
 import { paymentLabel, STATUSES, when } from "./labels";
-import { NextStep } from "./next-step";
+import { OrderActions } from "./order-actions";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -121,9 +121,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                     <span className={o.refundDue ? "pa-count out" : undefined}>{paymentLabel(o)}</span>
                   </td>
                   <td>
-                    <div className="pa-rowactions">
-                      <NextStep order={o} isOwner={user.access === "owner"} />
-                    </div>
+                    <OrderActions order={o} isOwner={user.access === "owner"} />
                   </td>
                 </tr>
               ))}

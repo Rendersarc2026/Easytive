@@ -6,6 +6,13 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: icon buttons, and rows on every list
+
+- The buttons in the admin's lists are icons, with a tooltip on hover or keyboard focus (`src/app/admin/tip.tsx`, `icons.tsx`, `row-action.tsx`). Staff and Journal use them too. New ones: See orders (Customers), Open in shop (Products), View order (Orders).
+- Mark packed and Mark delivered now ask first: an icon is easier to click by mistake.
+- The rows choice shows under every list, however short. The admin's Journal has numbered pages and the same choice instead of loading more while scrolling. The public Journal is unchanged.
+- No actions on Sales and stock history: they are only records.
+
 ## 30 December 2026: buttons in the admin tables, and blocking customers
 
 - **Customers:** Block and Unblock (owners only). A blocked person is signed out at once, can't sign in or set a new password, and can't place an order as a guest with that email. Orders they already have go on as before, refunds included. The message about it shows only after the right password.
@@ -31,7 +38,7 @@ date, what changed, why, how it was checked, what is open.
 - Orders, Customers, Products, Coupons, both Sales tables and each product's stock changes show 20 rows a page, with numbered links. The database picks the rows: the API answers `?page=` with one page plus `page`, `pages` and `total`. A page past the end gives the last one.
 - `GET /admin/sales` takes `productsPage` and `daysPage`; `days` and `products` are now `{ rows, page, pages, total }`. New: `GET /admin/coupons/:id`, `GET /admin/categories`. `GET /admin/orders` no longer takes `before`.
 - The product list also returns the ten emptiest packs and how many are low in all, so the dashboard no longer loads every product. Stock changes are no longer cut off at 50.
-- Not paged: the Journal (loads more from the server while scrolling) and the tables inside one order.
+- Not paged: the public Journal (loads more from the server while scrolling) and the tables inside one order.
 
 ## 30 December 2026: shop search and sort without a button
 

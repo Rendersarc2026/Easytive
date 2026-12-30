@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useId, useRef, type ReactNode, type SubmitEvent } from "react";
 import { ConfirmButton, Spinner } from "@/app/admin/buttons";
+import { Icon, type IconName } from "./icons";
 
 // Form pieces shared by the shop's admin screens.
 
@@ -12,9 +13,9 @@ export type Action = (state: FormState, fd: FormData) => Promise<FormState>;
 /**
  * A form that stays as typed when a save is refused. (React clears a form after
  * its `action` runs, which would lose a long product description to one typo.)
- * With `confirm`, the button asks first.
+ * With `confirm`, the button asks first. With `icon` too, it is an icon button for the row called `of`.
  */
-export function StayForm({ action, label, busy, clear = false, confirm, children }: { action: Action; label: string; busy: string; clear?: boolean; confirm?: Confirm; children: ReactNode }) {
+export function StayForm({ action, label, busy, clear = false, confirm, icon, children }: { action: Action; label: string; busy: string; clear?: boolean; confirm?: Confirm; icon?: { name: IconName; of: string }; children: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState<FormState, FormData>(async (previous, fd) => {
     const next = await action(previous, fd);
@@ -30,7 +31,11 @@ export function StayForm({ action, label, busy, clear = false, confirm, children
     <form ref={form} className="a-form" onSubmit={onSubmit}>
       {children}
       <div className="a-actions">
-        {confirm && !pending ? (
+        {confirm && icon ? (
+          <ConfirmButton className={`bp-icon pa-icon${confirm.mild ? "" : " danger"}`} tip={label} name={`${label}: ${icon.of}`} title={confirm.title} message={confirm.message} keepLabel={confirm.keepLabel} confirmLabel={label} danger={!confirm.mild}>
+            {pending ? <Spinner /> : <Icon name={icon.name} />}
+          </ConfirmButton>
+        ) : confirm && !pending ? (
           <ConfirmButton className={`a-btn small${confirm.mild ? "" : " danger"}`} title={confirm.title} message={confirm.message} keepLabel={confirm.keepLabel} confirmLabel={label} danger={!confirm.mild}>
             {label}
           </ConfirmButton>

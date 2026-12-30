@@ -1,28 +1,25 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { InfiniteMore } from "@/components/InfiniteMore";
-import { getAdminPage, getPostCounts, lastBlogEdit, PAGE_SIZE } from "@/data/blog";
+import { getAdminPage, getPostCounts } from "@/data/blog";
 import { requireOwner } from "@/lib/auth";
+import { readRows, ROWS_COOKIE } from "@/lib/rows";
 import { Notice } from "../fields";
-import { loadMoreAdminPostsAction } from "./load-more";
+import { askedPage, Pager } from "../pager";
 import { PostFields, PostRow } from "./post-row";
 import { BlogViewProvider, ComposePanel, NewPostButton, PostList, ViewToggle } from "./view";
 
 export const metadata: Metadata = { title: "Journal" };
 
 // Blog posts from easytive.blog_posts, newest first (the order /journal uses).
-// The first 9 render here; the rest load 9 at a time as the list is
-// scrolled (load-more.tsx). "New post" opens an empty form; the post is only
-// created when that form is submitted.
-export default async function BlogAdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+// "New post" opens an empty form; the post is only created when that form is
+// submitted.
+export default async function BlogAdminPage({ searchParams }: { searchParams: Promise<{ error?: string; page?: string }> }) {
   await requireOwner();
-  const [page, counts, lastEdit, jar] = await Promise.all([getAdminPage(null), getPostCounts(), lastBlogEdit(), cookies()]);
+  const [asked, jar] = await Promise.all([searchParams, cookies()]);
+  const [{ posts, ...page }, counts] = await Promise.all([getAdminPage({ page: Number(askedPage(asked.page)), size: readRows(jar.get(ROWS_COOKIE)?.value) }), getPostCounts()]);
   // Grid unless the person picked the list last time.
   const view = jar.get("blog-view")?.value === "list" ? "list" : "grid";
   const total = counts.live + counts.drafts;
-  // Changes whenever a post is added, edited or deleted, so the scroller
-  // refreshes the pages it already loaded.
-  const version = `${total}:${lastEdit?.at.getTime() ?? 0}`;
 
   return (
     <BlogViewProvider initial={view}>
@@ -53,12 +50,14 @@ export default async function BlogAdminPage({ searchParams }: { searchParams: Pr
           <NewPostButton label="Write a post" />
         </div>
       ) : (
-        <PostList>
-          {page.posts.map((p) => (
-            <PostRow key={p.id} post={p} />
-          ))}
-          <InfiniteMore next={page.next} loadAction={loadMoreAdminPostsAction} pageSize={PAGE_SIZE} version={version} className="a-more" />
-        </PostList>
+        <>
+          <PostList>
+            {posts.map((p) => (
+              <PostRow key={p.id} post={p} />
+            ))}
+          </PostList>
+          <Pager of="posts" {...page} link={(n) => `/admin/blog?page=${n}`} />
+        </>
       )}
     </BlogViewProvider>
   );

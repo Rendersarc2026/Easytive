@@ -14,6 +14,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { pageOf, skipped, type Asked, type Page } from "../../server/src/shared/pages";
 
 export type BlogPost = {
   id: number;
@@ -153,15 +154,27 @@ export type PostPage<T extends BlogPost = BlogPost> = { posts: T[]; next: string
 
 /** One page of what readers see (posts with a title), newest first. */
 export async function getPublicPage(cursor: string | null, limit: number = PAGE_SIZE): Promise<PostPage<PublishedPost>> {
-  return (await postsPage("public", cursor, pageLimit(limit))) as PostPage<PublishedPost>;
+  return (await postsPage(cursor, pageLimit(limit))) as PostPage<PublishedPost>;
 }
 
-/** One page of every post, untitled drafts first, then newest first. For the admin. */
-export async function getAdminPage(cursor: string | null, limit: number = PAGE_SIZE): Promise<PostPage> {
-  return postsPage("all", cursor, pageLimit(limit));
+/** One numbered page of every post, untitled drafts first, then newest first. For the admin. */
+export async function getAdminPage(asked: Asked): Promise<{ posts: BlogPost[] } & Page> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("blog");
+  const { live, drafts } = await getPostCounts();
+  const page = pageOf(live + drafts, asked);
+  const rows = await db()<BlogPostRow[]>`
+    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    from easytive.blog_posts
+    where is_active
+    order by coalesce(published_on, 'infinity'::date) desc, id desc
+    limit ${page.size} offset ${skipped(page)}
+  `;
+  return { posts: rows.map(toPost), ...page };
 }
 
-async function postsPage(scope: "public" | "all", cursor: string | null, limit: number): Promise<PostPage> {
+async function postsPage(cursor: string | null, limit: number): Promise<PostPage> {
   "use cache";
   cacheLife("hours");
   cacheTag("blog");
@@ -171,8 +184,7 @@ async function postsPage(scope: "public" | "all", cursor: string | null, limit: 
   const rows = await sql<BlogPostRow[]>`
     select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
     from easytive.blog_posts
-    where is_active
-      ${scope === "public" ? sql`and slug is not null` : sql``}
+    where is_active and slug is not null
       ${at ? sql`and (coalesce(published_on, 'infinity'::date), id) < (${at[1]}::date, ${at[2]}::bigint)` : sql``}
     order by coalesce(published_on, 'infinity'::date) desc, id desc
     limit ${size + 1}

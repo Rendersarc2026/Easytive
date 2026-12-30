@@ -7,7 +7,7 @@ import { formatPaise } from "@/lib/catalogue";
 import { couponState } from "@/lib/coupon-form";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
-import { RowSwitch } from "../row-action";
+import { RowActions, RowButton, RowLink } from "../row-action";
 import { setCouponOn } from "../row-actions";
 
 export const metadata: Metadata = { title: "Coupons" };
@@ -75,16 +75,21 @@ export default async function CouponsPage({ searchParams }: PageProps<"/admin/co
                   <td className="pa-num">{formatPaise(c.givenPaise)}</td>
                   <td>{couponState(c, now)}</td>
                   <td>
-                    <div className="pa-rowactions">
-                      <Link className="a-btn small ghost" href={`/admin/coupons/${c.id}`} prefetch={false} aria-label={`Edit ${c.code}`}>
-                        Edit
-                      </Link>
-                      {c.isActive ? (
-                        <RowSwitch action={setCouponOn} id={c.id} on={false} label="Switch off" confirm={{ title: `Switch off ${c.code}?`, message: "Customers can’t use it any more. You can switch it back on later.", mild: true }} />
-                      ) : (
-                        <RowSwitch action={setCouponOn} id={c.id} on label="Switch on" confirm={{ title: `Switch on ${c.code}?`, message: "Customers can use it at checkout, within its days and limits.", mild: true }} />
-                      )}
-                    </div>
+                    <RowActions>
+                      <RowLink icon="edit" label="Edit" of={c.code} href={`/admin/coupons/${c.id}`} />
+                      <RowButton
+                        icon="power"
+                        label={c.isActive ? "Switch off" : "Switch on"}
+                        of={c.code}
+                        action={setCouponOn}
+                        fields={{ id: c.id, to: c.isActive ? "off" : "on" }}
+                        confirm={
+                          c.isActive
+                            ? { title: `Switch off ${c.code}?`, message: "Customers can’t use it any more. You can switch it back on later.", mild: true }
+                            : { title: `Switch on ${c.code}?`, message: "Customers can use it at checkout, within its days and limits.", mild: true }
+                        }
+                      />
+                    </RowActions>
                   </td>
                 </tr>
               ))}

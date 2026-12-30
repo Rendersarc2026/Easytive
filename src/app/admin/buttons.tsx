@@ -5,6 +5,7 @@
 
 import { useId, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { Tip } from "./tip";
 
 /** Small spinning ring, in the text colour of whatever it sits in. */
 export function Spinner({ label }: { label?: string }) {
@@ -46,6 +47,8 @@ export function ConfirmButton({
   pendingLabel = "Working…",
   danger = false,
   className = "a-btn small subtle",
+  tip,
+  name,
 }: {
   children: ReactNode;
   title: string;
@@ -57,16 +60,23 @@ export function ConfirmButton({
   pendingLabel?: ReactNode;
   danger?: boolean;
   className?: string;
+  /** For an icon button: what it does, shown on hover. */
+  tip?: string;
+  /** For an icon button: its name for screen readers, if that needs more than the tip. */
+  name?: string;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const { pending } = useFormStatus();
 
+  const button = (
+    <button type="button" className={className} command="show-modal" commandfor={id} disabled={pending} aria-label={name ?? tip}>
+      {pending ? pendingLabel : children}
+    </button>
+  );
   return (
     <>
-      <button type="button" className={className} command="show-modal" commandfor={id} disabled={pending}>
-        {pending ? pendingLabel : children}
-      </button>
+      {tip ? <Tip text={tip}>{button}</Tip> : button}
       {/* The browser owns the `open` attribute (invoker commands work before
           hydration), so a click before React loads isn't a hydration mismatch. */}
       <dialog

@@ -29,7 +29,7 @@ export function Pager({ of, page, size, pages, total, link, stay }: Props) {
           {first} to {Math.min(page * size, total)} of {total}
         </p>
         {/* With another size, the page that holds the row now at the top. */}
-        {total > PAGE_SIZES[0] && <RowsSelect of={of} size={size} options={PAGE_SIZES.map((n) => ({ size: n, href: link(Math.ceil(first / n)) }))} stay={stay} />}
+        <RowsSelect of={of} size={size} options={PAGE_SIZES.map((n) => ({ size: n, href: link(Math.ceil(first / n)) }))} stay={stay} />
       </div>
       {pages > 1 && (
         <nav aria-label={`Pages of ${of}`}>

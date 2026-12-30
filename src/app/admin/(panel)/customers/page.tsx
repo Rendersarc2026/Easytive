@@ -6,7 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
-import { RowSwitch } from "../row-action";
+import { RowActions, RowButton, RowLink } from "../row-action";
 import { setCustomerBlocked } from "../row-actions";
 import { SearchBox } from "../search-box";
 
@@ -66,19 +66,28 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                   <td className="pa-num">{formatPaise(c.spentPaise)}</td>
                   <td>{c.lastOrderAt ? day.format(new Date(c.lastOrderAt)) : "-"}</td>
                   <td>
-                    <div className="pa-rowactions">
+                    <RowActions>
+                      {c.lastOrderAt && <RowLink icon="orders" label="See orders" of={c.name} href={`/admin/orders?${new URLSearchParams({ customer: c.email })}`} />}
                       {c.isBlocked ? (
-                        <RowSwitch action={setCustomerBlocked} id={c.email} on={false} label="Unblock" confirm={{ title: `Unblock ${c.name}?`, message: `${c.email} will be able to sign in and order again.`, mild: true }} />
-                      ) : (
-                        <RowSwitch
+                        <RowButton
+                          icon="allow"
+                          label="Unblock"
+                          of={c.name}
                           action={setCustomerBlocked}
-                          id={c.email}
-                          on
+                          fields={{ id: c.email, to: "off" }}
+                          confirm={{ title: `Unblock ${c.name}?`, message: `${c.email} will be able to sign in and order again.`, mild: true }}
+                        />
+                      ) : (
+                        <RowButton
+                          icon="block"
                           label="Block"
+                          of={c.name}
+                          action={setCustomerBlocked}
+                          fields={{ id: c.email, to: "on" }}
                           confirm={{ title: `Block ${c.name}?`, message: `${c.email} is signed out at once, and can’t sign in or place new orders. Orders already placed don’t change. You can unblock them later.` }}
                         />
                       )}
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}
