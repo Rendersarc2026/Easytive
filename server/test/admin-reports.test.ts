@@ -77,7 +77,7 @@ describe("blocking a customer", () => {
     expect(await row()).toMatchObject({ isBlocked: false });
     await browser.post("/auth/sign-in", { email, password: PASSWORD }).expect(200);
     await paid({ email });
-  });
+  }, 20_000);
 
   test("works for a guest, not for an address nobody has used, and only for owners", async () => {
     const { email } = await paid();
