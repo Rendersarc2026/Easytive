@@ -5,6 +5,7 @@ import "server-only";
 import { audit, requireOwner, type Access } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword } from "@/lib/password";
+import { SHOP_ENABLED } from "@/lib/shop";
 
 export type StaffAccount = { id: string; email: string; access: Access; isActive: boolean; isWaiting: boolean; lastLoginAt: Date | null };
 
@@ -15,14 +16,16 @@ export async function listStaff(): Promise<StaffAccount[]> {
     from easytive.admin_users order by is_active desc, access, email`;
 }
 
-/** The temporary password, or null when the address already has an account. */
+/** The temporary password, or null when nothing was added: the address already has an account. */
 export async function addStaff(email: string, access: Access): Promise<string | null> {
   const owner = await requireOwner();
+  if (!SHOP_ENABLED) return null;
   const password = generateTempPassword();
   const hash = await hashPassword(password);
   const [added] = await db()`
     insert into easytive.admin_users (email, password_hash, must_change_password, temp_password_expires_at, access)
-    values (${email}, ${hash}, true, now() + interval '72 hours', ${access})
+    select ${email}, ${hash}, true, now() + interval '72 hours', ${access}
+    from easytive.admin_users where id = ${owner.id} and is_active and access = 'owner' -- still an owner
     on conflict (email) do nothing returning id`;
   if (!added) return null;
   await audit("user.create", owner.id, { target: email, access });
@@ -38,7 +41,7 @@ export type StaffChange = "make_owner" | "make_staff" | "switch_off" | "new_pass
  */
 export async function changeStaff(id: string, change: StaffChange): Promise<{ ok: boolean; password?: string }> {
   const owner = await requireOwner();
-  if (id === owner.id) return { ok: false };
+  if (!SHOP_ENABLED || id === owner.id) return { ok: false };
   const password = change === "new_password" ? generateTempPassword() : undefined;
   const hash = password && (await hashPassword(password));
   const email = await db().begin(async (tx) => {

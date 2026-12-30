@@ -19,7 +19,7 @@ import { ConfirmButton, Spinner } from "@/app/admin/buttons";
 // Only for tidiness: each page checks what the account may do.
 async function MainNav() {
   const user = await getCurrentUser();
-  return user?.access === "staff" ? <AdminNav links={[{ href: "/admin/orders", label: "Orders" }]} /> : <AdminNav />;
+  return user?.access === "staff" ? <AdminNav links={SHOP_ENABLED ? [{ href: "/admin/orders", label: "Orders" }] : []} /> : <AdminNav />;
 }
 
 // Who is signed in, plus the links that depend on it. Request-time, so it

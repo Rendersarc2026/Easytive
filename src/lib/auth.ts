@@ -34,7 +34,7 @@ export const getCurrentUser = cache(async (): Promise<AdminUser | null> => {
   const tokenHash = sha256(token);
   const ip = await clientIp();
   const [row] = await sql<{ id: string; email: string; must_change_password: boolean; access: Access; stale: boolean }[]>`
-    select u.id, u.email, u.must_change_password, ${SHOP_ENABLED ? sql`u.access` : sql`'owner'`} as access,
+    select u.id, u.email, u.must_change_password, coalesce(to_jsonb(u)->>'access', 'owner') as access, -- a database without 0014 has only owners
            s.last_seen_at < now() - interval '5 minutes' as stale
     from easytive.admin_sessions s
     join easytive.admin_users u on u.id = s.user_id
@@ -69,11 +69,11 @@ export async function requireUser(): Promise<AdminUser> {
 
 /**
  * Gate for everything but orders and one's own profile. Staff are sent to the
- * orders, which is all they can use. The store API checks the same again.
+ * orders, which is all they can use (to their profile while the store is off). The store API checks the same again.
  */
 export async function requireOwner(): Promise<AdminUser> {
   const user = await requireUser();
-  if (user.access !== "owner") redirect("/admin/orders");
+  if (user.access !== "owner") redirect(SHOP_ENABLED ? "/admin/orders" : "/admin/profile");
   return user;
 }
 

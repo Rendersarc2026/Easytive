@@ -20,7 +20,7 @@ date, what changed, why, how it was checked, what is open.
 
 **Not yet:** customers and staff get no email about a request or its answer (Phase 5). Sales leave out an order once it is cancelled or returned, even from an earlier month; the file marks it instead.
 
-**Changed:** migrations `20261230114703_order_requests` (store) and `0014_admin_access.sql` (admin). `0013` is already taken on `main`. The site reads the new column only while `SHOP_ENABLED=true`.
+**Changed:** migrations `20261230114703_order_requests` (store) and `0014_admin_access.sql` (admin). `0013` is already taken on `main`. The site honours the new column whenever it exists, store on or off; without it every account is an owner. (The comment in `0014` says otherwise and is out of date.)
 
 **Checked:** 222 API tests (13 new), 34 site tests (2 new), lint, typechecks, build with the shop off, and a browser run of every screen with two more real refunds in Razorpay's test mode.
 
