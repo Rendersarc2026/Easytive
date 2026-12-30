@@ -33,7 +33,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const q = String(asked.q ?? "").trim().slice(0, 100);
   const customer = String(asked.customer ?? "").trim().slice(0, 254);
   const kept = { ...(customer && { customer }), ...(q && { q }), ...(filter && { filter }) };
-  const { orders, refundsDue, requestsOpen, page, pages, total } = await listOrders({ ...kept, page: askedPage(asked.page) });
+  const { orders, refundsDue, requestsOpen, ...page } = await listOrders({ ...kept, page: askedPage(asked.page) });
   const link = (query: Record<string, string>) => `/admin/orders${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   return (
     <>
@@ -124,7 +124,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </table>
         </div>
       )}
-      <Pager of="orders" page={page} pages={pages} total={total} link={(n) => link({ ...kept, page: String(n) })} />
+      <Pager of="orders" {...page} link={(n) => link({ ...kept, page: String(n) })} />
     </>
   );
 }

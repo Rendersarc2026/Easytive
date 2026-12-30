@@ -2,7 +2,7 @@ import type { Db } from "../../db.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Customer } from "../../middleware/shopper.js";
-import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
+import { pageOf, skipped, type Asked } from "../../shared/pages.js";
 import { readSettings } from "../settings/settings.service.js";
 import { orderCode } from "./holds.js";
 import { whatCanBeAsked } from "./requests.js";
@@ -81,7 +81,7 @@ function search(q: string): Prisma.OrderWhereInput {
 }
 
 /** Newest first, a page at a time. */
-export async function listOrders(db: Db, { q, customer, filter, page: asked }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; page: number }) {
+export async function listOrders(db: Db, { q, customer, filter, ...asked }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined } & Asked) {
   const where: Prisma.OrderWhereInput = {
     isActive: true,
     ...(filter === "refund" ? owed : filter === "request" ? asking : filter && { status: filter }),
@@ -90,7 +90,7 @@ export async function listOrders(db: Db, { q, customer, filter, page: asked }: {
   };
   const page = pageOf(await db.order.count({ where }), asked);
   const [rows, refundsDue, toPack, requestsOpen] = await Promise.all([
-    db.order.findMany({ where, orderBy: { number: "desc" }, skip: skipped(page), take: PAGE_SIZE, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
+    db.order.findMany({ where, orderBy: { number: "desc" }, skip: skipped(page), take: page.size, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
     db.order.count({ where: { isActive: true, ...owed } }),
     db.order.count({ where: { isActive: true, status: "confirmed" } }),
     db.order.count({ where: { isActive: true, ...asking } }),

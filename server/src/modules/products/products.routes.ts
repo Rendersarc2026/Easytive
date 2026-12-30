@@ -23,7 +23,7 @@ export function catalogueRoutes(db: Db): Router {
 /** Mounted behind requireAdmin. */
 export function adminProductRoutes(db: Db): Router {
   const router = Router();
-  router.get("/products", endpoint({ query: pageQuery }, async ({ query }, _req, res) => void res.json(await products.listPage(db, query.page))));
+  router.get("/products", endpoint({ query: pageQuery }, async ({ query }, _req, res) => void res.json(await products.listPage(db, query))));
   router.get("/categories", endpoint({}, async (_input, _req, res) => void res.json({ categories: await products.categoryNames(db) })));
   router.get("/products/:id", endpoint({ params: idParams }, async ({ params }, _req, res) => void res.json({ product: await products.getOne(db, params.id) })));
   router.post(
@@ -52,7 +52,7 @@ export function adminProductRoutes(db: Db): Router {
       res.status(204).end();
     }),
   );
-  router.get("/products/:id/stock", endpoint({ params: idParams, query: pageQuery }, async ({ params, query }, _req, res) => void res.json(await products.listStockChanges(db, params.id, query.page))));
+  router.get("/products/:id/stock", endpoint({ params: idParams, query: pageQuery }, async ({ params, query }, _req, res) => void res.json(await products.listStockChanges(db, params.id, query))));
   router.post(
     "/variants/:id/stock",
     endpoint({ params: idParams, body: stockBody }, async ({ params, body }, _req, res) => void res.json({ stock: await products.changeStock(db, params.id, body, adminId(res)) })),

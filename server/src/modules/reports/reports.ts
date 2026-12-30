@@ -2,8 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Db } from "../../db.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { endpoint, pageNumber } from "../../middleware/validate.js";
-import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
+import { endpoint, pageNumber, pageSize } from "../../middleware/validate.js";
+import { pageOf, skipped } from "../../shared/pages.js";
 import { STATES } from "../../shared/states.js";
 import { invoiceLines } from "../invoices/pdf.js";
 import { orderCode, STANDING } from "../orders/holds.js";
@@ -21,13 +21,13 @@ const sensible = ({ from, to }: { from: string; to: string }, ctx: z.RefinementC
 };
 const period = z.object(dates).superRefine(sensible);
 /** The two tables have pages of their own. */
-const salesQuery = z.object({ ...dates, productsPage: pageNumber, daysPage: pageNumber }).superRefine(sensible);
+const salesQuery = z.object({ ...dates, productsPage: pageNumber, daysPage: pageNumber, size: pageSize }).superRefine(sensible);
 type Period = z.output<typeof period>;
 const between = ({ from, to }: Period) => ({ start: new Date(dayStart(from)), end: new Date(dayStart(to) + DAY) });
 
 type Sums = { orders: number; salesPaise: number; discountPaise: number; shippingPaise: number; cashFeePaise: number; onlinePaise: number; cashPaise: number; cashDuePaise: number; cancelledOrders: number; cancelledPaise: number };
 
-async function sales(db: Db, { from, to, productsPage, daysPage }: z.output<typeof salesQuery>) {
+async function sales(db: Db, { from, to, productsPage, daysPage, size }: z.output<typeof salesQuery>) {
   const { start, end } = between({ from, to });
   const sold = Prisma.sql`o.is_active and o.status = any(${STANDING}) and o.confirmed_at >= ${start} and o.confirmed_at < ${end}`;
   const [[sums], [counts]] = await Promise.all([
@@ -48,18 +48,18 @@ async function sales(db: Db, { from, to, productsPage, daysPage }: z.output<type
       select (select count(distinct (o.confirmed_at at time zone 'Asia/Kolkata')::date)::int from shop."order" o where ${sold}) as days,
         (select count(distinct i.variant_id)::int from shop.order_item i join shop."order" o on o.id = i.order_id where ${sold}) as products`,
   ]);
-  const [daysAt, productsAt] = [pageOf(counts!.days, daysPage), pageOf(counts!.products, productsPage)];
+  const [daysAt, productsAt] = [pageOf(counts!.days, { page: daysPage, size }), pageOf(counts!.products, { page: productsPage, size })];
   const [days, products] = await Promise.all([
     db.$queryRaw<{ day: string; orders: number; paise: number }[]>`
       select to_char(o.confirmed_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, count(*)::int as orders, sum(o.total_paise)::float8 as paise
       from shop."order" o where ${sold}
-      group by 1 order by 1 desc limit ${PAGE_SIZE} offset ${skipped(daysAt)}`,
+      group by 1 order by 1 desc limit ${size} offset ${skipped(daysAt)}`,
     db.$queryRaw<{ name: string; packName: string; quantity: number; paise: number }[]>`
       select (array_agg(i.name order by o.number desc))[1] as name, (array_agg(i.pack_name order by o.number desc))[1] as "packName",
         sum(i.quantity)::int as quantity, sum(i.quantity * i.unit_price_paise - i.discount_paise)::float8 as paise
       from shop.order_item i join shop."order" o on o.id = i.order_id
       where ${sold}
-      group by i.variant_id order by paise desc, i.variant_id limit ${PAGE_SIZE} offset ${skipped(productsAt)}`,
+      group by i.variant_id order by paise desc, i.variant_id limit ${size} offset ${skipped(productsAt)}`,
   ]);
   return { from, to, ...sums!, days: { rows: days, ...daysAt }, products: { rows: products, ...productsAt } };
 }

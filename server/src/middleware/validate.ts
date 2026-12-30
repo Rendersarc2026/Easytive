@@ -1,6 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 import { ApiError, type ErrorDetail } from "./errors.js";
+import { PAGE_SIZE, PAGE_SIZES } from "../shared/pages.js";
 
 type Schemas = { params?: z.ZodObject; query?: z.ZodObject; body?: z.ZodObject };
 type Part<S> = S extends z.ZodObject ? z.output<S> : Record<string, never>;
@@ -37,4 +38,6 @@ export function endpoint<S extends Schemas>(
 
 /** The page of a list, from 1. */
 export const pageNumber = z.coerce.number().int().min(1).max(100_000).default(1);
-export const pageQuery = z.object({ page: pageNumber });
+/** How many rows of it. Only the sizes offered, so nobody can ask for everything. */
+export const pageSize = z.coerce.number().pipe(z.literal(PAGE_SIZES)).default(PAGE_SIZE);
+export const pageQuery = z.object({ page: pageNumber, size: pageSize });

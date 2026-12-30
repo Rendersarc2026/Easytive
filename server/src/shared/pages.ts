@@ -1,18 +1,22 @@
-/** Rows on one page of any admin table. */
+/** Rows on one page of an admin table, as chosen under it. */
+export const PAGE_SIZES = [10, 20, 30, 40, 50] as const;
 export const PAGE_SIZE = 20;
 /** Products on one page of the shop: whole rows at two, three and four across. */
 export const SHOP_PAGE_SIZE = 12;
 
-export type Page = { page: number; pages: number; total: number };
+/** `size` is the most rows a page holds. */
+export type Page = { page: number; size: number; pages: number; total: number };
+/** What a list is asked for. */
+export type Asked = Pick<Page, "page" | "size">;
 
 /** The page to show. One past the end, as after a search or from an old link, becomes the last. */
-export function pageOf(total: number, asked: number, size = PAGE_SIZE): Page {
+export function pageOf(total: number, { page, size }: Asked): Page {
   const pages = Math.max(1, Math.ceil(total / size));
-  return { page: Math.min(Math.max(1, asked), pages), pages, total };
+  return { page: Math.min(Math.max(1, page), pages), size, pages, total };
 }
 
 /** How many rows come before it. */
-export const skipped = ({ page }: Page, size = PAGE_SIZE) => (page - 1) * size;
+export const skipped = ({ page, size }: Asked) => (page - 1) * size;
 
 /** The numbers to offer: first, last and those around this one. 0 is a gap. */
 export function pageNumbers({ page, pages }: Pick<Page, "page" | "pages">): number[] {

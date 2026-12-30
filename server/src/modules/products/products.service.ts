@@ -1,7 +1,7 @@
 import type { Db } from "../../db.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
-import { PAGE_SIZE, pageOf, SHOP_PAGE_SIZE, skipped } from "../../shared/pages.js";
+import { pageOf, SHOP_PAGE_SIZE, skipped, type Asked } from "../../shared/pages.js";
 import type { ProductBody, ShopQuery, STOCK_REASONS } from "./products.schema.js";
 
 type Tx = Prisma.TransactionClient;
@@ -86,7 +86,7 @@ const plain = (text: Prisma.Sql) => Prisma.sql`regexp_replace(lower(${text}), '[
 export async function listPublic(db: Db, { q, category, sort, page: asked, slugs }: ShopQuery) {
   if (slugs) {
     const products = inOrder(await cards(db, { slug: { in: slugs } }), "slug", [...new Set(slugs)]);
-    return { products, page: 1, pages: 1, total: products.length };
+    return { products, ...pageOf(products.length, { page: 1, size: SHOP_PAGE_SIZE }), pages: 1 };
   }
   const text = Prisma.sql`concat_ws(' ', p.name, p.descriptor, c.name, (select string_agg(i ->> 'name', ' ') from jsonb_array_elements(p.ingredients) i))`;
   const found = Prisma.sql`
@@ -95,10 +95,10 @@ export async function listPublic(db: Db, { q, category, sort, page: asked, slugs
       ${category ? Prisma.sql`and c.slug = ${category}` : Prisma.empty}
       ${q ? Prisma.sql`and not exists (select from unnest(string_to_array(trim(${plain(Prisma.sql`${q}`)}), ' ')) w where strpos(${plain(text)}, w) = 0)` : Prisma.empty}`;
   const [count] = await db.$queryRaw<{ total: number }[]>`select count(*)::int as total ${found}`;
-  const page = pageOf(count!.total, asked, SHOP_PAGE_SIZE);
+  const page = pageOf(count!.total, { page: asked, size: SHOP_PAGE_SIZE });
   const price = Prisma.sql`(select min(v.price_paise) from shop.product_variant v where v.product_id = p.id and v.is_active)`;
   const by = { featured: Prisma.empty, "price-low": Prisma.sql`${price},`, "price-high": Prisma.sql`${price} desc,` }[sort];
-  const rows = await db.$queryRaw<{ id: string }[]>`select p.id::text ${found} order by ${by} p.position, p.id limit ${SHOP_PAGE_SIZE} offset ${skipped(page, SHOP_PAGE_SIZE)}`;
+  const rows = await db.$queryRaw<{ id: string }[]>`select p.id::text ${found} order by ${by} p.position, p.id limit ${page.size} offset ${skipped(page)}`;
   const ids = rows.map((r) => r.id);
   return { products: inOrder(await cards(db, { id: { in: ids } }), "id", ids), ...page };
 }
@@ -123,7 +123,7 @@ export async function getPublic(db: Db, slug: string) {
 const NAMED = 10;
 
 /** One page of products, with what the whole range needs: how many show in the shop, and packs running out, emptiest first. */
-export async function listPage(db: Db, asked: number) {
+export async function listPage(db: Db, asked: Asked) {
   const low = { isActive: true, product: { isActive: true }, stock: { lte: db.productVariant.fields.lowStockAt } } satisfies Prisma.ProductVariantWhereInput;
   const [total, showing, lowTotal, lowPacks] = await Promise.all([
     db.product.count({ where: { isActive: true } }),
@@ -132,7 +132,7 @@ export async function listPage(db: Db, asked: number) {
     db.productVariant.findMany({ where: low, orderBy: [{ stock: "asc" }, { id: "asc" }], take: NAMED, select: { name: true, stock: true, product: { select: { name: true } } } }),
   ]);
   const page = pageOf(total, asked);
-  const products = await db.product.findMany({ where: { isActive: true }, include: parts, orderBy: order, skip: skipped(page), take: PAGE_SIZE });
+  const products = await db.product.findMany({ where: { isActive: true }, include: parts, orderBy: order, skip: skipped(page), take: page.size });
   return { products, ...page, showing, lowTotal, low: lowPacks.map((v) => ({ product: v.product.name, pack: v.name, stock: v.stock })) };
 }
 
@@ -252,7 +252,7 @@ export async function changeStock(db: Db, variantId: string, { delta, reason, no
 type Movement = { id: string; pack: string; delta: number; stockAfter: number; reason: string; note: string; createdAt: Date; by: string | null };
 
 /** Stock changes to a product's packs, deleted packs included, latest first, a page at a time. */
-export async function listStockChanges(db: Db, productId: string, asked: number) {
+export async function listStockChanges(db: Db, productId: string, asked: Asked) {
   await getOne(db, productId);
   const page = pageOf(await db.stockMovement.count({ where: { isActive: true, variant: { productId } } }), asked);
   const movements = await db.$queryRaw<Movement[]>`
@@ -262,6 +262,6 @@ export async function listStockChanges(db: Db, productId: string, asked: number)
     left join easytive.admin_users u on u.id = m.actor_id
     where v.product_id = ${productId}::uuid and m.is_active
     order by m.created_at desc, m.id desc
-    limit ${PAGE_SIZE} offset ${skipped(page)}`;
+    limit ${page.size} offset ${skipped(page)}`;
   return { movements, ...page };
 }

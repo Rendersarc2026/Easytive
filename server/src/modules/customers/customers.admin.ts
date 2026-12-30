@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { Db } from "../../db.js";
-import { endpoint, pageNumber } from "../../middleware/validate.js";
+import { endpoint, pageNumber, pageSize } from "../../middleware/validate.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
+import { pageOf, skipped } from "../../shared/pages.js";
 import { STANDING } from "../orders/holds.js";
 
-const listQuery = z.object({ q: z.string().trim().max(100).default(""), page: pageNumber });
+const listQuery = z.object({ q: z.string().trim().max(100).default(""), page: pageNumber, size: pageSize });
 
 type Row = { email: string; name: string; hasAccount: boolean; orders: number; spentPaise: number; lastOrderAt: Date | null };
 
@@ -15,7 +15,7 @@ type Row = { email: string; name: string; hasAccount: boolean; orders: number; s
  * A guest's address is only what they typed, so this is for looking up, never
  * for deciding who may see something.
  */
-async function listCustomers(db: Db, { q, page: asked }: z.output<typeof listQuery>) {
+async function listCustomers(db: Db, { q, ...asked }: z.output<typeof listQuery>) {
   const like = `%${q.replace(/\s+/g, " ").replace(/[\\%_]/g, "\\$&")}%`;
   const found = Prisma.sql`
     with bought as (
@@ -33,7 +33,7 @@ async function listCustomers(db: Db, { q, page: asked }: z.output<typeof listQue
   const page = pageOf(count!.total, asked);
   const customers = await db.$queryRaw<Row[]>`
     ${found} select email, name, "hasAccount", orders, "spentPaise", "lastOrderAt" from found
-    order by recent desc, email limit ${PAGE_SIZE} offset ${skipped(page)}`;
+    order by recent desc, email limit ${page.size} offset ${skipped(page)}`;
   return { customers, ...page };
 }
 

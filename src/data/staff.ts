@@ -2,11 +2,13 @@
 // password, shown once to the owner, and must choose its own when it signs in.
 
 import "server-only";
+import { cookies } from "next/headers";
 import { audit, requireOwner, type Access } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword } from "@/lib/password";
+import { readRows, ROWS_COOKIE } from "@/lib/rows";
 import { SHOP_ENABLED } from "@/lib/shop";
-import { PAGE_SIZE, pageOf, skipped, type Page } from "../../server/src/shared/pages";
+import { pageOf, skipped, type Page } from "../../server/src/shared/pages";
 
 export type StaffAccount = { id: string; email: string; access: Access; isActive: boolean; isWaiting: boolean; lastLoginAt: Date | null };
 
@@ -15,10 +17,10 @@ export async function listStaff(isActive: boolean, asked: number): Promise<{ acc
   await requireOwner();
   const sql = db();
   const [{ total }] = await sql<[{ total: number }]>`select count(*)::int as total from easytive.admin_users where is_active = ${isActive}`;
-  const page = pageOf(total, asked);
+  const page = pageOf(total, { page: asked, size: readRows((await cookies()).get(ROWS_COOKIE)?.value) });
   const accounts = await sql<StaffAccount[]>`
     select id, email, access, is_active as "isActive", must_change_password as "isWaiting", last_login_at as "lastLoginAt"
-    from easytive.admin_users where is_active = ${isActive} order by access, email limit ${PAGE_SIZE} offset ${skipped(page)}`;
+    from easytive.admin_users where is_active = ${isActive} order by access, email limit ${page.size} offset ${skipped(page)}`;
   return { accounts, ...page };
 }
 

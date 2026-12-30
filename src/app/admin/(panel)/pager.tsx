@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { pageNumbers, PAGE_SIZE, type Page } from "../../../../server/src/shared/pages";
+import { pageNumbers, PAGE_SIZES, type Page } from "../../../../server/src/shared/pages";
+import { RowsSelect } from "./rows-select";
 
 /** The page asked for in an address, which anyone can edit. */
 export const askedPage = (value: unknown): string => (typeof value === "string" && /^[1-9]\d{0,4}$/.test(value) ? value : "1");
@@ -12,9 +13,10 @@ type Props = Page & {
   stay?: boolean;
 };
 
-/** Which rows are showing, and links to the others. The API sends one page of rows at a time. */
-export function Pager({ of, page, pages, total, link, stay }: Props) {
+/** Which rows are showing, how many at a time, and links to the others. The API sends one page of rows at a time. */
+export function Pager({ of, page, size, pages, total, link, stay }: Props) {
   if (total === 0) return null;
+  const first = (page - 1) * size + 1;
   const to = (n: number, label: string, name?: string) => (
     <Link className="a-btn small ghost" href={link(n)} prefetch={false} scroll={!stay} aria-label={name} aria-current={n === page ? "page" : undefined}>
       {label}
@@ -22,9 +24,13 @@ export function Pager({ of, page, pages, total, link, stay }: Props) {
   );
   return (
     <div className="pa-pager">
-      <p>
-        {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, total)} of {total}
-      </p>
+      <div className="pa-rows">
+        <p>
+          {first} to {Math.min(page * size, total)} of {total}
+        </p>
+        {/* With another size, the page that holds the row now at the top. */}
+        {total > PAGE_SIZES[0] && <RowsSelect of={of} size={size} options={PAGE_SIZES.map((n) => ({ size: n, href: link(Math.ceil(first / n)) }))} stay={stay} />}
+      </div>
       {pages > 1 && (
         <nav aria-label={`Pages of ${of}`}>
           {page > 1 && to(page - 1, "Previous")}

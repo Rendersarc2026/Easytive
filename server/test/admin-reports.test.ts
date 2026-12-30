@@ -62,7 +62,7 @@ describe("sales", () => {
     await api.post(`/orders/${cancelled.id}/step`, { action: "cancel", from: "confirmed", reason: "Test" }).expect(200);
     const { sales } = (await api.get(`/sales?from=${day}&to=${day}`).expect(200)).body;
     expect(sales).toMatchObject({ orders: 2, salesPaise: 84_900 + 44_900, shippingPaise: 9_800, onlinePaise: 129_800, cashPaise: 0, cancelledOrders: 1, cancelledPaise: 44_900 });
-    expect(sales.days).toEqual({ rows: [{ day, orders: 2, paise: 129_800 }], page: 1, pages: 1, total: 1 });
+    expect(sales.days).toEqual({ rows: [{ day, orders: 2, paise: 129_800 }], page: 1, size: 20, pages: 1, total: 1 });
     const goods = sales.products.rows.reduce((sum: number, p: { paise: number }) => sum + p.paise, 0);
     expect(goods + sales.shippingPaise + sales.cashFeePaise).toBe(sales.salesPaise);
   });
@@ -81,7 +81,7 @@ describe("sales", () => {
     expect(one.days).toMatchObject({ page: 1, pages: 2, total: 21 });
     expect([...one.days.rows, ...two.days.rows].map((d: { day: string }) => d.day)).toEqual(Array.from({ length: 21 }, (_, n) => day(20 - n)));
     expect(two.orders).toBe(21);
-    expect(two.products).toEqual({ rows: [], page: 1, pages: 1, total: 0 });
+    expect(two.products).toEqual({ rows: [], page: 1, size: 20, pages: 1, total: 0 });
   });
 
   test("the accountant's file has every invoice line with its tax, cancelled ones marked", async () => {

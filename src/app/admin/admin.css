@@ -1746,6 +1746,28 @@ html:has(.a-shell[data-menu="open"]) {
   color: #7a7168;
 }
 
+.pa-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  color: #7a7168;
+}
+
+.pa-rows label {
+  margin-left: 10px;
+}
+
+.pa-rows select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #d9d4cd;
+  border-radius: 8px;
+  background: #fff;
+  color: #22201e;
+  font: inherit;
+}
+
 .pa-pager nav {
   display: flex;
   flex-wrap: wrap;

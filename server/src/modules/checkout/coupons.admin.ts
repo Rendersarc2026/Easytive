@@ -4,7 +4,7 @@ import type { Db } from "../../db.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { endpoint, pageQuery } from "../../middleware/validate.js";
-import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
+import { pageOf, skipped, type Asked } from "../../shared/pages.js";
 import { STANDING } from "../orders/holds.js";
 import { idParams } from "../products/products.schema.js";
 
@@ -48,9 +48,9 @@ async function withUses(db: Db, coupons: Row[]) {
 }
 
 /** Coupons on or off, those that are on first, a page at a time. */
-async function listCoupons(db: Db, asked: number) {
+async function listCoupons(db: Db, asked: Asked) {
   const page = pageOf(await db.coupon.count(), asked);
-  const rows = await db.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: skipped(page), take: PAGE_SIZE, omit });
+  const rows = await db.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: skipped(page), take: page.size, omit });
   return { coupons: await withUses(db, rows), ...page };
 }
 
@@ -63,7 +63,7 @@ async function getCoupon(db: Db, id: string) {
 /** Mounted behind requireAdmin. A coupon is switched off, never removed, and its code is never given out again. */
 export function adminCouponRoutes(db: Db): Router {
   const router = Router();
-  router.get("/coupons", endpoint({ query: pageQuery }, async ({ query }, _req, res) => void res.json(await listCoupons(db, query.page))));
+  router.get("/coupons", endpoint({ query: pageQuery }, async ({ query }, _req, res) => void res.json(await listCoupons(db, query))));
   router.get("/coupons/:id", endpoint({ params: idParams }, async ({ params }, _req, res) => void res.json({ coupon: await getCoupon(db, params.id) })));
   router.post(
     "/coupons",

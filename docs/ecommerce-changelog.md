@@ -6,6 +6,11 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: rows on a page
+
+- Under every admin table: a choice of 10, 20, 30, 40 or 50 rows, once there are more than 10. The choice is kept on that device (cookie `admin-rows`) for all the tables, and the row at the top stays on the page.
+- The API takes `size` with `page`, and refuses any other number, so nobody can ask for everything at once.
+
 ## 30 December 2026: no page loads a full list
 
 - **Shop:** search, category, sort and pages (12 products) are worked out by the database. `GET /api/v1/products` takes `q`, `category`, `sort`, `page`, or `slugs` for named products, and answers with small cards instead of full products. The server sends the first list with the page; after that the browser asks the API once for each search or choice. Searches are never kept in the site's cache, because visitors can type anything.
