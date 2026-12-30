@@ -6,6 +6,14 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: orders on the account page
+
+**Changed:** `/account` lists the customer's orders, newest first, each opening its own page (`GET /api/v1/orders`). Brought forward from Phase 4. Orders that were never paid for are left out; money to be refunded is shown. Orders placed as a guest are not listed: their email link still opens them.
+
+**Fixed:** `/saved` showed "1 Issue" in development, because it waited for the products before showing anything.
+
+**Checked:** 196 API tests (2 new), lint, typechecks, build with the shop off, and a browser run at desktop and phone width.
+
 ## 30 December 2026: Phase 3, checkout and payment
 
 **Changed**

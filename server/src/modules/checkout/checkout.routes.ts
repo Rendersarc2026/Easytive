@@ -6,7 +6,7 @@ import type { Db } from "../../db.js";
 import { TOKEN } from "../../lib/tokens.js";
 import { ApiError } from "../../middleware/errors.js";
 import { attemptLimiter } from "../../middleware/rate-limit.js";
-import { shopperOf } from "../../middleware/shopper.js";
+import { customerOf, shopperOf } from "../../middleware/shopper.js";
 import { endpoint } from "../../middleware/validate.js";
 import type { SendEmail } from "../../providers/email.js";
 import { paymentEntity, type PaymentProvider } from "../../providers/razorpay.js";
@@ -14,7 +14,7 @@ import { deliveryAddress } from "../addresses/addresses.js";
 import { invoicePdf } from "../invoices/pdf.js";
 import { sendConfirmations } from "../orders/emails.js";
 import { note } from "../orders/holds.js";
-import { findOrderId, viewOrder } from "../orders/orders.service.js";
+import { customerOrders, findOrderId, viewOrder } from "../orders/orders.service.js";
 import { check, logOutcome, settle, take } from "../orders/settle.js";
 import { idParams } from "../products/products.schema.js";
 import { placeOrder, quote } from "./checkout.service.js";
@@ -83,6 +83,9 @@ export function orderRoutes(services: StoreServices): Router {
   const { db, provider, logger } = services;
   const router = Router();
   const asking = attemptLimiter({ windowMs: 15 * MINUTE, limit: 120 });
+
+  const listQuery = z.object({ before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
+  router.get("/", endpoint({ query: listQuery }, async ({ query }, _req, res) => void res.json(await customerOrders(db, customerOf(res).id, query.before))));
 
   router.get("/:id", endpoint({ params: idParams }, async ({ params }, req, res) => void res.json({ order: await viewOrder(db, await myOrder(db, params.id, req, res)) })));
 

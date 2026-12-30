@@ -215,6 +215,14 @@
 .shop-eye:hover, .shop-eye[aria-pressed="true"] { color: var(--ink); }
 .shop-eye:focus-visible { outline-offset: -4px; }
 .shop-eye svg { width: 22px; height: 22px; }
+.orders { width: 100%; margin: 0; padding: 0; list-style: none; }
+.orders li { display: flex; justify-content: space-between; gap: 20px; padding-block: 14px; border-top: 1px solid var(--hair); }
+.orders li:last-child { border-bottom: 1px solid var(--hair); }
+.orders a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.orders p { margin-top: 4px; color: var(--muted); font-size: 0.92rem; }
+.orders li > :last-child { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.account section > p a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+#orders { scroll-margin-top: 110px; }
 .addresses { display: grid; gap: 20px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .addresses address { font-style: normal; line-height: 1.6; }
 .tag { margin-left: 10px; padding: 2px 8px; border-radius: 99px; background: var(--cloudy); font-size: 0.78rem; }

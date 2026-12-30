@@ -39,6 +39,19 @@ export async function findOrderId(db: Db, id: string, key: string | null, custom
 
 export const viewOrder = async (db: Db, id: string) => view(await db.order.findUniqueOrThrow({ where: { id }, include: parts }));
 
+const MINE = 20;
+
+/** A customer's own, newest first. Ones that were never paid for are left out. */
+export async function customerOrders(db: Db, customerId: string, before?: number) {
+  const mine: Prisma.OrderWhereInput = { customerId, isActive: true, OR: [{ status: { not: "expired" } }, { paymentStatus: { not: "unpaid" } }] };
+  const [rows, total] = await Promise.all([
+    db.order.findMany({ where: { ...mine, ...(before && { number: { lt: before } }) }, orderBy: { number: "desc" }, take: MINE + 1, include: parts }),
+    db.order.count({ where: mine }),
+  ]);
+  const shown = rows.slice(0, MINE);
+  return { orders: shown.map(view), total, next: rows.length > MINE ? shown.at(-1)!.number : null };
+}
+
 // ---- Admin -------------------------------------------------------------------------
 
 export const ORDER_FILTERS = ["confirmed", "pending", "expired", "refund"] as const;

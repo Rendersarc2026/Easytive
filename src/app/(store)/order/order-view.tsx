@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TotalsList } from "@/components/shop/TotalsList";
 import { formatPaise } from "@/lib/catalogue";
-import { api, send, type Order } from "@/lib/shop-client";
+import { api, send, useShop, type Order } from "@/lib/shop-client";
 import { STATES } from "../../../../server/src/shared/states";
 
 // The address is /order#id=…&key=…. The key opens the order, so it is taken out
@@ -52,6 +52,7 @@ const Missing = ({ problem = "Open the link in your order email again. If you pl
 
 function Found({ id, orderKey }: { id: string; orderKey?: string }) {
   const [order, setOrder] = useState<Order | null>(null);
+  const { customer } = useShop();
   const [problem, setProblem] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
 
@@ -112,6 +113,11 @@ function Found({ id, orderKey }: { id: string; orderKey?: string }) {
             +91 {order.address.phone}
           </address>
           {order.invoice && <InvoiceButton order={order} orderKey={orderKey} />}
+          {customer && (
+            <Link className="text-btn" href="/account">
+              All your orders
+            </Link>
+          )}
         </aside>
       </div>
     </>

@@ -167,6 +167,37 @@ describe("placing an order", () => {
   });
 });
 
+describe("a customer's orders", () => {
+  test("newest first, without ones that came to nothing, and nobody else's", async () => {
+    const [pack, { browser }] = [await onSale({ stock: 9 }), await signUp()];
+    const place = async () => {
+      await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 }).expect(200);
+      const { body } = await order(browser);
+      return { id: body.order.id as string, orderId: body.payment.orderId as string };
+    };
+    const paid = await place();
+    await webhook("payment.captured", bank.pay(paid.orderId)).expect(200);
+    const abandoned = await place();
+    await timeOut(abandoned.id);
+    await waiting();
+    const { orders, total, next } = (await browser.get("/orders").expect(200)).body;
+    expect(orders.map((o: { id: string }) => o.id)).toEqual([paid.id]);
+    expect([total, next]).toEqual([1, null]);
+    expect(orders[0]).toMatchObject({ status: "confirmed", paymentStatus: "paid", items: [{ quantity: 1, packName: "60 capsules" }] });
+    expect(orders[0]).not.toHaveProperty("accessKey");
+
+    // Paid too late to be sent: their money is with us, so it shows.
+    await pack.setStock(0);
+    await webhook("payment.captured", bank.pay(abandoned.orderId)).expect(200);
+    expect((await browser.get("/orders")).body.orders.map((o: { id: string }) => o.id)).toEqual([abandoned.id, paid.id]);
+    expect((await browser.get(`/orders?before=${(await row(abandoned.id)).number}`)).body.orders.map((o: { id: string }) => o.id)).toEqual([paid.id]);
+  });
+
+  test("a guest has no list", async () => {
+    await shopper().get("/orders").expect(401);
+  });
+});
+
 describe("paying", () => {
   test("coming back signed confirms: paid, bag emptied, one invoice, one email", async () => {
     const o = await waiting({ stock: 5 });

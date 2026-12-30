@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { api, enter, reload, setCustomer, useShop, type Customer } from "@/lib/shop-client";
 import { Addresses } from "./addresses";
 import { Field, PasswordField, ShopForm } from "./form";
+import { OrderList, useOrders } from "./orders";
 
 export function AccountView() {
   const { status, customer } = useShop();
@@ -115,6 +116,7 @@ const initials = (name: string) => {
 
 function SignedIn({ customer }: { customer: Customer }) {
   const { saved, cart } = useShop();
+  const orders = useOrders();
   const [problem, setProblem] = useState("");
   return (
     <div className="account">
@@ -127,6 +129,11 @@ function SignedIn({ customer }: { customer: Customer }) {
           <p>{customer.email}</p>
         </div>
         <ul>
+          <li>
+            <a href="#orders">
+              Orders <span>{orders.page?.total}</span>
+            </a>
+          </li>
           <li>
             <Link href="/saved">
               Saved products <span>{saved.length}</span>
@@ -150,6 +157,7 @@ function SignedIn({ customer }: { customer: Customer }) {
         )}
       </aside>
       <div>
+        <OrderList {...orders} />
         <Profile customer={customer} />
         <Password email={customer.email} />
         <Addresses />
