@@ -6,6 +6,11 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: shop search and sort without a button
+
+- The "Show" button is gone. Search applies 0.3 seconds after typing stops (a debounce) or on Enter; sort and category apply at once. The list is filtered in the browser, and the address still holds the filters, so links and Back work.
+- Without JavaScript, search needs Enter and sort only applies with it.
+
 ## 30 December 2026: customers, sales, requests, returns and staff (Phase 4, last part)
 
 **Added**
