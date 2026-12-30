@@ -1,12 +1,13 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { afterAll, describe, expect, test } from "vitest";
-import { createApp } from "../src/app.js";
+import { createApp as create, storeServices } from "../src/app.js";
 import { parseEnv } from "../src/config/env.js";
 import { createDb } from "../src/db.js";
 import { createLogger } from "../src/logger.js";
 
 const env = parseEnv(process.env);
+const createApp = (deps: Parameters<typeof storeServices>[0]) => create(deps.env, storeServices(deps));
 const db = createDb(env.DATABASE_URL);
 // Nothing listens on port 1, so every query fails to connect.
 const deadDb = createDb("postgresql://u:s3cret@127.0.0.1:1/easytive_test");

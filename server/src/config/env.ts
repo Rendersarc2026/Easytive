@@ -12,7 +12,13 @@ const schema = z.object({
   /** The site's own address: for links in emails, and to know our own pages from other websites. */
   SITE_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000").transform((url) => url.replace(/\/+$/, "")),
   DATABASE_URL: z.string().min(1),
-});
+  // Test keys only until launch (Phase 7). Without them, paying online is not offered.
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_test_\w+$/, "Only Razorpay test keys (rzp_test_…) may be used.").optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+  /** Chosen by us and typed into Razorpay's webhook settings. Without it, webhooks are refused. */
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
+})
+  .refine((e) => !e.RAZORPAY_KEY_ID === !e.RAZORPAY_KEY_SECRET, { path: ["RAZORPAY_KEY_SECRET"], message: "Set both Razorpay keys, or neither." });
 
 export type Env = z.infer<typeof schema>;
 

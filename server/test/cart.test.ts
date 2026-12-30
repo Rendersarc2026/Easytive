@@ -124,15 +124,6 @@ describe("signing in", () => {
   });
 });
 
-test("the free-delivery amount is a setting", async () => {
-  await db.storeSetting.upsert({ where: { key: "delivery" }, create: { key: "delivery", value: { freeFromPaise: 150_000 } }, update: { value: { freeFromPaise: 150_000 }, isActive: true } });
-  try {
-    expect((await shopper().get("/me")).body.cart.freeDelivery.fromPaise).toBe(150_000);
-  } finally {
-    await db.storeSetting.update({ where: { key: "delivery" }, data: { isActive: false } });
-  }
-});
-
 describe("wishlist", () => {
   test("a guest is asked to sign in; the browser keeps theirs", async () => {
     await shopper().put(`/wishlist/${unique("x")}`).expect(401);

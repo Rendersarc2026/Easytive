@@ -1,0 +1,92 @@
+import type { Db } from "../../db.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { ApiError } from "../../middleware/errors.js";
+import type { Customer } from "../../middleware/shopper.js";
+import { orderCode } from "./holds.js";
+
+const missing = () => new ApiError(404, "not_found", "Order not found.");
+const parts = {
+  items: { orderBy: { position: "asc" } },
+  redemption: { select: { coupon: { select: { code: true } } } },
+  invoice: { select: { number: true, series: true } },
+} satisfies Prisma.OrderInclude;
+type Row = Prisma.OrderGetPayload<{ include: typeof parts }>;
+
+function view(o: Row) {
+  return {
+    id: o.id,
+    number: orderCode(o.number),
+    status: o.status,
+    method: o.method,
+    paymentStatus: o.paymentStatus,
+    createdAt: o.createdAt,
+    email: o.email,
+    address: { fullName: o.fullName, phone: o.phone, line1: o.line1, line2: o.line2, city: o.city, stateCode: o.stateCode, pincode: o.pincode },
+    items: o.items.map((i) => ({ variantId: i.variantId, name: i.name, packName: i.packName, quantity: i.quantity, unitPricePaise: i.unitPricePaise })),
+    totals: { subtotalPaise: o.subtotalPaise, discountPaise: o.discountPaise, shippingPaise: o.shippingPaise, codFeePaise: o.codFeePaise, totalPaise: o.totalPaise },
+    couponCode: o.redemption?.coupon.code ?? null,
+    invoice: o.invoice && { number: o.invoice.number, isSample: o.invoice.series === "sample" },
+  };
+}
+
+/** For whoever holds the order's key, or the account that placed it. Anyone else is told it doesn't exist. */
+export async function findOrderId(db: Db, id: string, key: string | null, customer: Customer | null): Promise<string> {
+  const allowed = [...(key ? [{ accessKey: key }] : []), ...(customer ? [{ customerId: customer.id }] : [])];
+  const order = allowed.length ? await db.order.findFirst({ where: { id, isActive: true, OR: allowed }, select: { id: true } }) : null;
+  if (!order) throw missing();
+  return order.id;
+}
+
+export const viewOrder = async (db: Db, id: string) => view(await db.order.findUniqueOrThrow({ where: { id }, include: parts }));
+
+// ---- Admin -------------------------------------------------------------------------
+
+export const ORDER_FILTERS = ["confirmed", "pending", "expired", "refund"] as const;
+const PAGE = 50;
+const owed = { some: { status: "refund_due" } } satisfies Prisma.PaymentListRelationFilter;
+
+/** Newest first. `before` is the number of the last order already shown. */
+export async function listOrders(db: Db, { filter, before }: { filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
+  const where: Prisma.OrderWhereInput = {
+    isActive: true,
+    ...(filter === "refund" ? { payments: owed } : filter && { status: filter }),
+    ...(before && { number: { lt: before } }),
+  };
+  const [rows, refundsDue] = await Promise.all([
+    db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } } } }),
+    db.order.count({ where: { isActive: true, payments: owed } }),
+  ]);
+  const shown = rows.slice(0, PAGE);
+  return {
+    orders: shown.map((o) => ({
+      id: o.id,
+      number: orderCode(o.number),
+      createdAt: o.createdAt,
+      status: o.status,
+      method: o.method,
+      paymentStatus: o.paymentStatus,
+      refundDue: o.payments.length > 0,
+      fullName: o.fullName,
+      city: o.city,
+      count: o.items.reduce((sum, i) => sum + i.quantity, 0),
+      totalPaise: o.totalPaise,
+    })),
+    refundsDue,
+    next: rows.length > PAGE ? shown.at(-1)!.number : null,
+  };
+}
+
+export async function adminOrder(db: Db, id: string) {
+  const order = await db.order.findFirst({
+    where: { id, isActive: true },
+    include: { ...parts, events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, payments: { orderBy: { id: "asc" } } },
+  });
+  if (!order) throw missing();
+  return {
+    ...view(order),
+    holdExpiresAt: order.holdExpiresAt,
+    skus: Object.fromEntries(order.items.map((i) => [i.variantId, i.sku])),
+    events: order.events.map(({ id: eventId, type, detail, createdAt }) => ({ id: eventId, type, detail, createdAt })),
+    payments: order.payments.map((p) => ({ id: p.id, status: p.status, method: p.method, amountPaise: p.amountPaise, providerOrderId: p.providerOrderId, providerPaymentId: p.providerPaymentId, updatedAt: p.updatedAt })),
+  };
+}

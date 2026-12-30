@@ -5,13 +5,16 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
 import { customerOf } from "../../middleware/shopper.js";
 import { endpoint } from "../../middleware/validate.js";
+import { pinMatchesState } from "../../shared/pincodes.js";
 import { STATES } from "../../shared/states.js";
 import { idParams } from "../products/products.schema.js";
 
 const MAX_ADDRESSES = 20;
-const text = (max: number) => z.string().trim().max(max);
+/** What couriers' labels and the invoice can print: Latin letters, digits and everyday marks. */
+const PRINTABLE = /^[\u0020-\u007e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d]*$/;
+const text = (max: number) => z.string().trim().max(max).regex(PRINTABLE, "Use English letters, so the courier can read it.");
 
-const addressBody = z.object({
+const addressFields = {
   fullName: text(80).min(1),
   // People type +91 98765 43210, 098765 43210 or 98765-43210.
   phone: z
@@ -24,8 +27,14 @@ const addressBody = z.object({
   city: text(60).min(1),
   stateCode: z.string().refine((code) => Object.hasOwn(STATES, code), "Choose a state."),
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "A PIN code has 6 digits."),
-  isDefault: z.boolean().default(false),
-});
+};
+const stateFits = (a: { pincode: string; stateCode: string }) => pinMatchesState(a.pincode, a.stateCode);
+const wrongState = { path: ["pincode"], message: "This PIN code is not in that state. Check both." };
+
+/** A delivery address, as the order form sends it. */
+export const deliveryAddress = z.strictObject(addressFields).refine(stateFits, wrongState);
+export type DeliveryAddress = z.output<typeof deliveryAddress>;
+const addressBody = z.object({ ...addressFields, isDefault: z.boolean().default(false) }).refine(stateFits, wrongState);
 
 async function list(db: Db, customerId: string) {
   const { defaultAddressId, addresses } = await db.customer.findUniqueOrThrow({
@@ -54,18 +63,28 @@ async function change(db: Db, customerId: string, work: (tx: Prisma.TransactionC
 
 const missing = () => new ApiError(404, "not_found", "Address not found.");
 
+async function add(db: Db, customerId: string, data: DeliveryAddress, isDefault: boolean) {
+  return change(db, customerId, async (tx) => {
+    if ((await tx.address.count({ where: { customerId, isActive: true } })) >= MAX_ADDRESSES) throw new ApiError(409, "too_many", `You can save up to ${MAX_ADDRESSES} addresses.`);
+    const { id } = await tx.address.create({ data: { ...data, customerId }, select: { id: true } });
+    if (isDefault) await tx.customer.update({ where: { id: customerId }, data: { defaultAddressId: id } });
+  });
+}
+
+/** Keeps an address typed at checkout, unless the account has it already or has no room. */
+export async function rememberAddress(db: Db, customerId: string, data: DeliveryAddress): Promise<void> {
+  const where = { customerId, isActive: true };
+  if ((await db.address.findFirst({ where: { ...where, ...data }, select: { id: true } })) || (await db.address.count({ where })) >= MAX_ADDRESSES) return;
+  await add(db, customerId, data, false);
+}
+
 export function addressRoutes(db: Db): Router {
   const router = Router();
   router.get("/", endpoint({}, async (_input, _req, res) => void res.json({ addresses: await list(db, customerOf(res).id) })));
   router.post(
     "/",
     endpoint({ body: addressBody }, async ({ body: { isDefault, ...data } }, _req, res) => {
-      const { id: customerId } = customerOf(res);
-      const addresses = await change(db, customerId, async (tx) => {
-        if ((await tx.address.count({ where: { customerId, isActive: true } })) >= MAX_ADDRESSES) throw new ApiError(409, "too_many", `You can save up to ${MAX_ADDRESSES} addresses.`);
-        const { id } = await tx.address.create({ data: { ...data, customerId }, select: { id: true } });
-        if (isDefault) await tx.customer.update({ where: { id: customerId }, data: { defaultAddressId: id } });
-      });
+      const addresses = await add(db, customerOf(res).id, data, isDefault);
       res.status(201).json({ addresses });
     }),
   );

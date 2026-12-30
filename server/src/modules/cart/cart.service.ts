@@ -4,20 +4,26 @@ import { hashToken, newToken } from "../../lib/tokens.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Shopper } from "../../middleware/shopper.js";
 import { availability } from "../products/products.service.js";
-import { deliverySetting } from "../settings/settings.service.js";
+import { readSettings } from "../settings/settings.service.js";
 
 type Tx = Prisma.TransactionClient;
 
 /** Most of one pack in a bag. The database checks it too. */
 export const MAX_QUANTITY = 10;
 
-const findCart = ({ customer, bagToken }: Shopper): Prisma.CartWhereInput | null =>
+export const findCart = ({ customer, bagToken }: Shopper): Prisma.CartWhereInput | null =>
   customer ? { customerId: customer.id, isActive: true } : bagToken ? { tokenHash: hashToken(bagToken), isActive: true } : null;
 
+/** Stock this bag's own unpaid order is holding. It is out of the count, but this shopper can still buy it. */
+async function heldBy(db: Db | Tx, cart: Prisma.CartWhereInput | null): Promise<Map<string, number>> {
+  const items = cart ? await db.orderItem.findMany({ where: { order: { status: "pending", cart } }, select: { variantId: true, quantity: true } }) : [];
+  return new Map(items.map((i) => [i.variantId, i.quantity]));
+}
+
 /** The bag as shown: today's prices, and never more than can be bought. */
-export async function viewCart(db: Db, shopper: Shopper) {
+export async function viewCart(db: Db | Tx, shopper: Shopper) {
   const where = findCart(shopper);
-  const [rows, { freeFromPaise }] = await Promise.all([
+  const [rows, held, { delivery: { freeFromPaise } }] = await Promise.all([
     where
       ? db.cartItem.findMany({
           where: { isActive: true, cart: where },
@@ -25,12 +31,14 @@ export async function viewCart(db: Db, shopper: Shopper) {
           include: { variant: { include: { product: { include: { images: { where: { isActive: true }, orderBy: [{ position: "asc" }, { id: "asc" }], take: 1 } } } } } },
         })
       : [],
-    deliverySetting(db),
+    heldBy(db, where),
+    readSettings(db),
   ]);
   const items = rows.map(({ variant: v, quantity: wanted }) => {
     const { product: p } = v;
     const shown = p.isActive && p.isLive;
-    const max = shown && v.isActive ? Math.min(v.stock, MAX_QUANTITY) : 0;
+    const stock = v.stock + (held.get(v.id) ?? 0);
+    const max = shown && v.isActive ? Math.min(stock, MAX_QUANTITY) : 0;
     const photo = p.images[0];
     return {
       variantId: v.id,
@@ -44,7 +52,7 @@ export async function viewCart(db: Db, shopper: Shopper) {
       quantity: Math.min(wanted, max),
       wanted,
       max,
-      availability: max === 0 ? "sold_out" : availability(v),
+      availability: max === 0 ? "sold_out" : availability({ ...v, stock }),
     };
   });
   const subtotalPaise = items.reduce((sum, i) => sum + i.quantity * i.pricePaise, 0);
@@ -57,11 +65,12 @@ export async function viewCart(db: Db, shopper: Shopper) {
 }
 
 /** How many of a pack may be in a bag now. */
-async function limitFor(db: Db, variantId: string): Promise<number> {
+async function limitFor(db: Db, shopper: Shopper, variantId: string): Promise<number> {
   const variant = await db.productVariant.findFirst({ where: { id: variantId, isActive: true, product: { isActive: true, isLive: true } }, select: { stock: true } });
   if (!variant) throw new ApiError(404, "not_found", "Pack not found.");
-  if (variant.stock === 0) throw new ApiError(409, "sold_out", "This pack is sold out.");
-  return Math.min(variant.stock, MAX_QUANTITY);
+  const stock = variant.stock + ((await heldBy(db, findCart(shopper))).get(variantId) ?? 0);
+  if (stock === 0) throw new ApiError(409, "sold_out", "This pack is sold out.");
+  return Math.min(stock, MAX_QUANTITY);
 }
 
 const overLimit = (limit: number) => new ApiError(409, "quantity_limit", `You can have up to ${limit} of these.`);
@@ -75,7 +84,7 @@ async function customerCart(db: Db | Tx, customerId: string): Promise<string> {
 
 /** Adds to what is there. Returns a token when this started a new guest bag. */
 export async function addItem(db: Db, shopper: Shopper, variantId: string, quantity: number): Promise<string | null> {
-  const limit = await limitFor(db, variantId);
+  const limit = await limitFor(db, shopper, variantId);
   if (quantity > limit) throw overLimit(limit);
 
   let token: string | null = null;
@@ -104,7 +113,7 @@ export async function addItem(db: Db, shopper: Shopper, variantId: string, quant
 /** Sets the quantity of a line already in the bag; 0 takes it out. */
 export async function setQuantity(db: Db, shopper: Shopper, variantId: string, quantity: number): Promise<void> {
   if (quantity > 0) {
-    const limit = await limitFor(db, variantId);
+    const limit = await limitFor(db, shopper, variantId);
     if (quantity > limit) throw overLimit(limit);
   }
   const cart = findCart(shopper);
@@ -124,6 +133,11 @@ export async function mergeGuestCart(db: Db, bagToken: string, customerId: strin
         quantity = least(${MAX_QUANTITY}::int, case when i.is_active then i.quantity else 0 end + excluded.quantity),
         created_at = case when i.is_active then i.created_at else excluded.created_at end,
         is_active = true, updated_at = now()`;
+    // An order being paid for right now goes along, so that paying empties the right bag.
+    // The account's bag may have one of its own; that one stays the bag's.
+    if (!(await tx.order.findFirst({ where: { cartId, status: "pending" }, select: { id: true } }))) {
+      await tx.order.updateMany({ where: { cartId: guest.id, status: "pending" }, data: { cartId } });
+    }
     await tx.cart.update({ where: { id: guest.id }, data: { isActive: false } });
   });
 }

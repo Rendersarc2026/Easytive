@@ -1,0 +1,70 @@
+import type { Logger } from "pino";
+import type { Db } from "../../db.js";
+import type { PaymentProvider, ProviderPayment } from "../../providers/razorpay.js";
+import { rupees } from "../../lib/rupees.js";
+import { confirm, lockOrder, lockPacks, note, takeStock } from "./holds.js";
+
+export type Outcome = "confirmed" | "already" | "refund_due" | "unknown";
+
+/**
+ * Records money that Razorpay says it has taken. The only way an online order
+ * becomes paid. The browser, the webhook and the sweep all end here, in any
+ * order and any number of times; the payment counts once.
+ *
+ * Only pass a payment that came from Razorpay itself: fetched, or in a signed webhook.
+ */
+export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome> {
+  if (payment.status !== "captured" || !payment.orderId) return "unknown";
+  const mine = { provider: "razorpay", providerOrderId: payment.orderId };
+  const row = await db.payment.findFirst({ where: mine, orderBy: { id: "asc" }, select: { id: true, orderId: true, amountPaise: true } });
+  if (!row) return "unknown";
+
+  return db.$transaction(
+    async (tx) => {
+      const order = await lockOrder(tx, row.orderId);
+      if (await tx.payment.findFirst({ where: { provider: "razorpay", providerPaymentId: payment.id }, select: { id: true } })) return "already";
+
+      /** Money we hold and have no order for. A person has to send it back (Phase 4 adds the button). */
+      const refund = async (why: string): Promise<Outcome> => {
+        await tx.payment.create({ data: { ...mine, orderId: order.id, providerPaymentId: payment.id, amountPaise: Math.max(1, payment.amountPaise), method: payment.method, status: "refund_due" } });
+        if (order.paymentStatus !== "paid") await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "refund_due" } });
+        await note(tx, order.id, "refund_due", why);
+        return "refund_due";
+      };
+
+      if (payment.amountPaise !== row.amountPaise || payment.currency !== "INR") return refund(`Paid ${payment.currency} ${payment.amountPaise / 100}, but the order costs ${rupees(row.amountPaise)}`);
+      if (order.paymentStatus === "paid") return refund("Paid a second time");
+      if (order.status !== "pending") {
+        // Paid after the hold ran out. The order can still stand if everything is there.
+        await lockPacks(tx, order.items.map((i) => i.variantId));
+        if (order.status !== "expired" || !(await takeStock(tx, order.items, order.number))) return refund("Paid after the stock was let go, and it has since sold");
+        await tx.couponRedemption.updateMany({ where: { orderId: order.id }, data: { isActive: true } });
+      }
+      await tx.payment.update({ where: { id: row.id }, data: { status: "captured", providerPaymentId: payment.id, method: payment.method } });
+      await note(tx, order.id, "paid", payment.method);
+      await confirm(tx, order, "paid");
+      return "confirmed";
+    },
+    { timeout: 15_000, maxWait: 10_000 },
+  );
+}
+
+/** Asks Razorpay what became of an order, and settles anything paid. */
+export async function check(db: Db, provider: PaymentProvider, orderId: string): Promise<void> {
+  const row = await db.payment.findFirst({ where: { orderId, provider: "razorpay", providerOrderId: { not: null } }, orderBy: { id: "asc" }, select: { providerOrderId: true, amountPaise: true } });
+  if (!row) return;
+  for (const payment of await provider.listPayments(row.providerOrderId!)) {
+    if (payment.orderId === row.providerOrderId) await take(db, provider, payment, row.amountPaise);
+  }
+}
+
+/** Settles a payment, first collecting it if the bank has agreed but Razorpay hasn't taken it yet. */
+export async function take(db: Db, provider: PaymentProvider, payment: ProviderPayment, expectedPaise: number): Promise<Outcome> {
+  const agreed = payment.status === "authorized" && payment.amountPaise === expectedPaise && payment.currency === "INR";
+  return settle(db, agreed ? await provider.capture(payment) : payment);
+}
+
+export function logOutcome(logger: Logger, outcome: Outcome, from: string) {
+  if (outcome === "refund_due") logger.warn({ from }, "a payment needs to be refunded by hand");
+  else if (outcome === "unknown") logger.warn({ from }, "a payment that matches no order");
+}

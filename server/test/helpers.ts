@@ -1,15 +1,53 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { createApp, storeServices } from "../src/app.js";
 import { parseEnv } from "../src/config/env.js";
 import { createDb, type Db } from "../src/db.js";
 import { createLogger } from "../src/logger.js";
+import { razorpay, type PaymentProvider, type ProviderPayment } from "../src/providers/razorpay.js";
 
 export const env = parseEnv({ ...process.env, RATE_LIMIT_PER_MINUTE: "10000" });
 export const db = createDb(env.DATABASE_URL);
 /** Every email the app "sent". */
 export const outbox: { to: string; subject: string; text: string }[] = [];
-export const app = createApp({ env, db, logger: createLogger("silent"), email: async (message) => void outbox.push(message) });
+
+// ---- A stand-in for Razorpay ------------------------------------------------------
+// Its signatures are checked by the real code; only the network is replaced.
+
+export const KEY_SECRET = "key-secret-for-tests";
+export const WEBHOOK_SECRET = "webhook-secret-for-tests";
+export const bank = {
+  payments: new Map<string, ProviderPayment>(),
+  orders: new Map<string, number>(),
+  down: false,
+  /** A shopper pays. By default the full amount of that order, collected. */
+  pay(orderId: string, over: Partial<ProviderPayment> = {}): ProviderPayment {
+    const payment = { id: `pay_${randomBytes(7).toString("hex")}`, orderId, amountPaise: this.orders.get(orderId) ?? 0, currency: "INR", status: "captured", method: "upi", ...over };
+    this.payments.set(payment.id, payment);
+    return payment;
+  },
+};
+const online = <T>(value: T): Promise<T> => (bank.down ? Promise.reject(new Error("Razorpay is down")) : Promise.resolve(value));
+const provider: PaymentProvider = {
+  ...razorpay({ keyId: "rzp_test_tests", keySecret: KEY_SECRET, webhookSecret: WEBHOOK_SECRET }),
+  createOrder: async ({ amountPaise }) => {
+    await online(null);
+    const id = `order_${randomBytes(7).toString("hex")}`;
+    bank.orders.set(id, amountPaise);
+    return id;
+  },
+  getPayment: (id) => online(bank.payments.get(id)!),
+  listPayments: (orderId) => online([...bank.payments.values()].filter((p) => p.orderId === orderId)),
+  capture: async (payment) => {
+    await online(null);
+    const captured = { ...payment, status: "captured" };
+    bank.payments.set(payment.id, captured);
+    return captured;
+  },
+};
+
+export const services = storeServices({ env, db, logger: createLogger("silent"), email: async (message) => void outbox.push(message), provider });
+export const app = createApp(env, services);
 
 type SessionOptions = { mustChangePassword?: boolean; userActive?: boolean; sessionActive?: boolean; expired?: boolean; idleHours?: number };
 
@@ -71,8 +109,8 @@ export function shopper() {
   const agent = request.agent(app);
   visitors += 1;
   const ip = `10.${(process.pid >> 8) & 255}.${visitors >> 8}.${visitors & 255}`;
-  const send = (method: "get" | "post" | "put" | "delete") => (path: string, body?: object) => {
-    const req = agent[method](`/api/v1${path}`).set("X-Forwarded-For", ip);
+  const send = (method: "get" | "post" | "put" | "delete") => (path: string, body?: object, headers: Record<string, string> = {}) => {
+    const req = agent[method](`/api/v1${path}`).set("X-Forwarded-For", ip).set(headers);
     return body ? req.send(body) : req;
   };
   return { get: send("get"), post: send("post"), put: send("put"), delete: send("delete") };
@@ -96,7 +134,7 @@ export async function signUp(browser: Shopper = shopper(), email = newEmail()) {
 }
 
 /** A product on sale with one pack. */
-export async function onSale({ stock = 20, pricePaise = 50_000, ...over }: { stock?: number; pricePaise?: number; isLive?: boolean } = {}) {
+export async function onSale({ stock = 20, pricePaise = 50_000, ...over }: { stock?: number; pricePaise?: number; isLive?: boolean; hsnCode?: string; gstPercent?: number } = {}) {
   const { token } = await adminSession();
   const input = productInput({ ...over, variants: [{ sku: unique("SKU").toUpperCase(), name: "60 capsules", pricePaise, mrpPaise: pricePaise, lowStockAt: 2, weightGrams: null }] });
   const { body } = await admin(token).post("/products", input);
@@ -106,6 +144,7 @@ export async function onSale({ stock = 20, pricePaise = 50_000, ...over }: { sto
     id: body.product.id as string,
     slug: body.product.slug as string,
     variantId,
+    stock: async () => (await db.productVariant.findUniqueOrThrow({ where: { id: variantId } })).stock,
     setStock: (n: number) => db.productVariant.update({ where: { id: variantId }, data: { stock: n } }),
     remove: () => admin(token).delete(`/products/${body.product.id}`).expect(204),
   };

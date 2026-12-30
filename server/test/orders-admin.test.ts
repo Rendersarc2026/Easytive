@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { invoiceLines } from "../src/modules/invoices/pdf.js";
+import { DEFAULTS } from "../src/modules/settings/settings.service.js";
+import { admin, adminSession, db, newEmail, onSale, shopper } from "./helpers.js";
+
+// Changes the shared settings, so everything that depends on them is in this one file.
+
+const address = { fullName: "Asha Nair", phone: "9876543210", line1: "12 Lake Road", line2: "", city: "Kochi", stateCode: "32", pincode: "682001" };
+const seller = { ...DEFAULTS.seller, legalName: "Easytive Test Pvt Ltd", address: "1 Test Street, Kochi", gstin: "32ABCDE1234F1Z5" };
+let api: ReturnType<typeof admin>;
+
+beforeAll(async () => void (api = admin((await adminSession()).token)));
+afterAll(async () => {
+  await db.storeSetting.updateMany({ where: { key: { in: Object.keys(DEFAULTS) } }, data: { isActive: false } });
+  await db.$disconnect();
+});
+
+async function buyWithCash(sale: Parameters<typeof onSale>[0] = {}, to: object = {}) {
+  const [pack, browser] = [await onSale(sale), shopper()];
+  await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 }).expect(200);
+  const { totals, methods } = (await browser.post("/checkout/quote", { method: "cod", couponCode: "", pincode: "" })).body;
+  const res = await browser.post("/checkout", { email: newEmail(), address: { ...address, ...to }, saveAddress: false, method: "cod", couponCode: "", expectedTotalPaise: totals.totalPaise });
+  return { pack, browser, methods, res };
+}
+
+describe("settings", () => {
+  test("only an admin can read or change them", async () => {
+    await shopper().get("/admin/settings").expect(401);
+    await shopper().put("/admin/settings", DEFAULTS).expect(401);
+  });
+
+  test("bad values are refused, by field", async () => {
+    const bad = async (over: object) => (await api.put("/settings", { ...DEFAULTS, ...over }).expect(400)).body.error.details[0].path;
+    expect(await bad({ delivery: { ...DEFAULTS.delivery, chargePaise: -1 } })).toBe("body.delivery.chargePaise");
+    expect(await bad({ delivery: { ...DEFAULTS.delivery, blockedPincodes: ["12"] } })).toBe("body.delivery.blockedPincodes.0");
+    expect(await bad({ seller: { ...seller, gstin: "nonsense" } })).toBe("body.seller.gstin");
+    expect(await bad({ seller: { ...seller, stateCode: "33" } })).toBe("body.seller.gstin");
+    expect(await bad({ seller: { ...seller, invoicePrefix: "TEST" } })).toBe("body.seller.invoicePrefix");
+  });
+
+  test("the free-delivery amount shows in the bag; an older saved row still works", async () => {
+    await db.storeSetting.upsert({ where: { key: "delivery" }, create: { key: "delivery", value: { freeFromPaise: 150_000 } }, update: { value: { freeFromPaise: 150_000 }, isActive: true } });
+    expect((await shopper().get("/me")).body.cart.freeDelivery.fromPaise).toBe(150_000);
+    expect((await api.get("/settings")).body.settings.delivery).toEqual({ freeFromPaise: 150_000, chargePaise: 4_900, blockedPincodes: [] });
+  });
+
+  test("cash on delivery is off until switched on, then follows its fee and limit", async () => {
+    expect((await buyWithCash()).res.body.error.code).toBe("method_unavailable");
+    await api.put("/settings", { ...DEFAULTS, cod: { enabled: true, feePaise: 2_500, maxOrderPaise: 100_000 } }).expect(200);
+    const { pack, browser, res } = await buyWithCash();
+    expect([res.status, res.body.payment, res.body.order.status]).toEqual([201, null, "confirmed"]);
+    expect(await pack.stock()).toBe(19);
+    expect((await browser.get("/me")).body.cart.count).toBe(0);
+    const { order } = (await api.get(`/orders/${res.body.order.id}`).expect(200)).body;
+    expect(order).toMatchObject({ method: "cod", paymentStatus: "unpaid", totals: { codFeePaise: 2_500, totalPaise: 57_400 }, payments: [] });
+    expect((await buyWithCash({ pricePaise: 150_000 })).res.body.error.message).toBe("Cash on delivery is for orders up to Rs. 1,000.");
+  });
+
+  test("a PIN code on the list is not served", async () => {
+    await api.put("/settings", { ...DEFAULTS, delivery: { ...DEFAULTS.delivery, blockedPincodes: ["695001"] }, cod: { enabled: true, feePaise: 0, maxOrderPaise: 100_000 } }).expect(200);
+    const { browser, pack, res } = await buyWithCash({}, { pincode: "695001" });
+    expect(res.body.error.code).toBe("not_served");
+    expect(await pack.stock()).toBe(20);
+    expect((await browser.post("/checkout/quote", { method: "razorpay", couponCode: "", pincode: "695001" })).body.pinProblem).toMatch(/don’t deliver/);
+  });
+});
+
+describe("invoices", () => {
+  test("numbers run without gaps, even when issued at once; incomplete details give a sample", async () => {
+    const real = { ...DEFAULTS, cod: { enabled: true, feePaise: 0, maxOrderPaise: 500_000 }, seller };
+    await api.put("/settings", real).expect(200);
+    const taxed = { hsnCode: "21069099", gstPercent: 18 };
+    const placed = await Promise.all([1, 2, 3, 4].map(() => buyWithCash(taxed)));
+    const invoices = await db.invoice.findMany({ where: { orderId: { in: placed.map((p) => p.res.body.order.id) } }, orderBy: { sequence: "asc" } });
+    expect(invoices.every((i) => i.series === "real" && /^ET\/\d\d-\d\d\/\d{5}$/.test(i.number))).toBe(true);
+    expect(invoices.map((i) => i.sequence - invoices[0]!.sequence)).toEqual([0, 1, 2, 3]);
+
+    const untaxed = await buyWithCash();
+    expect((await db.invoice.findUniqueOrThrow({ where: { orderId: untaxed.res.body.order.id } })).number).toMatch(/^TEST\//);
+  });
+
+  test("the PDF opens for the shopper with the key, and for the admin", async () => {
+    const { browser, res } = await buyWithCash({ hsnCode: "21069099", gstPercent: 18 });
+    const { id, key } = res.body.order;
+    const own = await browser.get(`/orders/${id}/invoice.pdf`, undefined, { "X-Order-Key": key }).expect(200);
+    expect(own.headers["content-type"]).toBe("application/pdf");
+    expect(own.headers["content-disposition"]).toMatch(/filename="?Easytive-ET-\d\d-\d\d-\d{5}\.pdf"?$/);
+    expect(own.body.subarray(0, 5).toString()).toBe("%PDF-");
+    await api.get(`/orders/${id}/invoice.pdf`).expect(200);
+    await browser.get(`/orders/${id}/invoice.pdf`).expect(404);
+  });
+
+  test("its lines add up to what was paid, with delivery at the highest rate", () => {
+    const item = { packName: "60 capsules", hsnCode: "2106", quantity: 1 };
+    const order = { stateCode: "07", shippingPaise: 4_900, codFeePaise: 0, items: [{ ...item, name: "A", gstPercent: 5, unitPricePaise: 20_000, discountPaise: 1_000 }, { ...item, name: "B", gstPercent: 18, unitPricePaise: 30_000, discountPaise: 1_500 }] };
+    const lines = invoiceLines(order, "32");
+    expect(lines.map((l) => [l.name, l.percent, l.amountPaise])).toEqual([["A, 60 capsules", 5, 19_000], ["B, 60 capsules", 18, 28_500], ["Delivery", 18, 4_900]]);
+    expect(lines.every((l) => l.cgstPaise === 0 && l.igstPaise > 0 && l.taxablePaise + l.igstPaise === l.amountPaise)).toBe(true);
+  });
+});
+
+test("the order list goes back page by page, newest first", async () => {
+  const { orders, next } = (await api.get("/orders").expect(200)).body;
+  const numbers = orders.map((o: { number: string }) => Number(o.number.slice(2)));
+  expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
+  if (next) expect((await api.get(`/orders?before=${next}`)).body.orders[0].number).not.toBe(orders.at(-1).number);
+  await api.get("/orders?filter=nope").expect(400);
+  await api.get(`/orders/${crypto.randomUUID()}`).expect(404);
+});

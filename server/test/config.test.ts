@@ -55,3 +55,12 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ PORT: "99999" })).toThrow(/PORT[\s\S]*DATABASE_URL|DATABASE_URL[\s\S]*PORT/);
   });
 });
+
+describe("Razorpay keys", () => {
+  const base = { DATABASE_URL: "postgresql://easytive_dev:x@localhost:5432/easytive_dev" };
+  test("a live key is refused, and so is half a pair", () => {
+    expect(() => parseEnv({ ...base, RAZORPAY_KEY_ID: "rzp_live_abc", RAZORPAY_KEY_SECRET: "shh-very-secret" })).toThrow(/Only Razorpay test keys/);
+    expect(() => parseEnv({ ...base, RAZORPAY_KEY_ID: "rzp_test_abc" })).toThrow(/both Razorpay keys/);
+    expect(parseEnv({ ...base, RAZORPAY_KEY_ID: "rzp_test_abc", RAZORPAY_KEY_SECRET: "x" }).RAZORPAY_KEY_ID).toBe("rzp_test_abc");
+  });
+});

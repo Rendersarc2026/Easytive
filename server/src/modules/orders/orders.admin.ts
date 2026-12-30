@@ -1,0 +1,28 @@
+import { Router } from "express";
+import { z } from "zod";
+import type { Db } from "../../db.js";
+import { endpoint } from "../../middleware/validate.js";
+import { invoicePdf } from "../invoices/pdf.js";
+import { idParams } from "../products/products.schema.js";
+import { readSettings, saveSettings, settingsShape } from "../settings/settings.service.js";
+import { adminOrder, listOrders, ORDER_FILTERS } from "./orders.service.js";
+
+const listQuery = z.object({ filter: z.enum(ORDER_FILTERS).optional(), before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
+
+/** Mounted behind requireAdmin. */
+export function adminOrderRoutes(db: Db): Router {
+  const router = Router();
+  router.get("/orders", endpoint({ query: listQuery }, async ({ query }, _req, res) => void res.json(await listOrders(db, query))));
+  router.get("/orders/:id", endpoint({ params: idParams }, async ({ params }, _req, res) => void res.json({ order: await adminOrder(db, params.id) })));
+  router.get(
+    "/orders/:id/invoice.pdf",
+    endpoint({ params: idParams }, async ({ params }, _req, res) => {
+      const { id } = await adminOrder(db, params.id);
+      const { pdf, fileName } = await invoicePdf(db, id);
+      res.type("application/pdf").attachment(fileName).send(pdf);
+    }),
+  );
+  router.get("/settings", endpoint({}, async (_input, _req, res) => void res.json({ settings: await readSettings(db) })));
+  router.put("/settings", endpoint({ body: z.object(settingsShape) }, async ({ body }, _req, res) => void res.json({ settings: await saveSettings(db, body) })));
+  return router;
+}
