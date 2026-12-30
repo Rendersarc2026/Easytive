@@ -1,7 +1,7 @@
 # Easytive store: development plan
 
 26 December 2026 · branch `abin/ecommerce` · worktree `/home/abin/Desktop/work/Easytive-shop`
-Status: **approved 26 December 2026. Phases 0 to 2 done; Phase 3 next.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
+Status: **approved 26 December 2026. Phases 0 to 2 done; Phase 3 in progress.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
 
 Sources: `Easytive-Timeline.pdf` (16 Dec 2026), `Easytive Delay Tracker.xlsx`, design branch `abin/future-update`, the product image, and the code on `main`.
 
@@ -103,7 +103,7 @@ src/app/(shop pages), src/app/admin/(panel)/(store screens)
 - **Database:** Prisma owns a new `shop` schema only. The existing `easytive` schema stays under `db/migrations`, so Prisma can never alter journal or admin tables. Project rules carry over: soft delete with `is_active`, RLS on, no public grants.
 - **Money** is integer paise. **Stock** is reserved with a conditional update inside a transaction, so two buyers cannot take the last jar.
 - **Admin:** existing login and session are reused, and Express re-checks the session itself. `admin_users.role` was dropped in migration 0005, so staff permissions go in a new `shop` table without altering the live one.
-- **Background work** uses `pg-boss` on the same Postgres, with retries; no Redis.
+- **Background work** is a timer in the API that looks for due work in the database. (First plan: `pg-boss`; look again in Phase 5.)
 - **`SHOP_ENABLED`** is off by default. With it off, the site renders exactly as it does today.
 
 **Main tables:** category, product, product_variant, product_image, stock_movement · customer, customer_session, address, wishlist_item · cart, cart_item, coupon, coupon_redemption · order, order_item, order_event, payment, refund, invoice, webhook_event · shipment, shipment_event, return_request · message_log, store_setting, staff_role.
@@ -133,12 +133,12 @@ Guest cart kept between visits; free-shipping progress; wishlist on device or ac
 **Done when:** a guest's cart survives a restart and merges correctly on sign-in.
 
 ### Phase 3: Checkout and payment *(week 3)*
-Address and PIN check; shipping rules; coupons; Razorpay with server-side signature, amount and webhook checks; COD behind a setting; stock reservation and release; numbered GST invoice PDF (CGST+SGST or IGST by state).
+Address and PIN check; shipping rules; coupons; Razorpay with server-side signature, amount and webhook checks; COD behind a setting; stock reservation and release; numbered GST invoice PDF (CGST+SGST or IGST by state). Admin: store settings (delivery, cash on delivery, returns, company details) and a view-only order list and order page. Design: `docs/superpowers/specs/2026-12-30-phase-3-checkout-design.md`.
 **Done when:** success, failure, closed window, repeated webhook, tampered amount and last-item race all end in the right state.
 **Needs:** Razorpay test keys.
 
 ### Phase 4: Orders and admin *(weeks 3–4)*
-Order states with history; admin search, filters, invoices, cancel, refund; customer order history, reorder, cancellation and return requests; customers; coupons; sales overview and accountant export; staff permissions.
+Moving orders through their states; admin search, more filters, invoices, cancel, refund; customer order history, reorder, cancellation and return requests; customers; coupons; sales overview and accountant export; staff permissions.
 **Done when:** an order can be run from paid to refunded in admin, and restricted staff are blocked by the API, not only the screen.
 
 ### Phase 5: Shipping and messages *(weeks 3–4)*
