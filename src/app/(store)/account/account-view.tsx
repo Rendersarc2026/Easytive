@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
 import { api, enter, reload, setCustomer, useShop, type Customer } from "@/lib/shop-client";
 import { Addresses } from "./addresses";
 import { Field, PasswordField, ShopForm } from "./form";
@@ -106,44 +107,151 @@ function SignedOut() {
   );
 }
 
+/** One or two letters for the round badge: "Asha Menon" gives AM. */
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  return [words[0], words.length > 1 ? words[words.length - 1] : ""].map((w) => [...w][0] ?? "").join("").toLocaleUpperCase("en-IN");
+};
+
 function SignedIn({ customer }: { customer: Customer }) {
-  const [saved, setNameSaved] = useState(false);
+  const { saved, cart } = useShop();
   const [problem, setProblem] = useState("");
   return (
     <div className="account">
-      <div className="shop-head">
-        <h1>Your account</h1>
-        <p>
-          Signed in as {customer.email}.{" "}
-          <button className="text-btn" type="button" onClick={() => enter("/auth/sign-out").catch((err: Error) => setProblem(err.message))}>
-            Sign out
-          </button>
-        </p>
+      <aside className="account-who">
+        <span className="account-badge" aria-hidden="true">
+          {initials(customer.name)}
+        </span>
+        <div>
+          <h1>{customer.name}</h1>
+          <p>{customer.email}</p>
+        </div>
+        <ul>
+          <li>
+            <Link href="/saved">
+              Saved products <span>{saved.length}</span>
+            </Link>
+          </li>
+          <li>
+            <Link href="/bag">
+              Bag <span>{cart?.count ?? 0}</span>
+            </Link>
+          </li>
+          <li>
+            <button type="button" onClick={() => enter("/auth/sign-out").catch((err: Error) => setProblem(err.message))}>
+              Sign out
+            </button>
+          </li>
+        </ul>
         {problem && (
           <p className="form-problem" role="alert">
             {problem}
           </p>
         )}
+      </aside>
+      <div>
+        <Profile customer={customer} />
+        <Password email={customer.email} />
+        <Addresses />
       </div>
-      <Addresses />
-      <section aria-labelledby="your-name">
-        <h2 id="your-name">Your name</h2>
-        <ShopForm
-          label="Save name"
-          busy="Saving…"
-          send={async ({ name }) => {
-            setNameSaved(false);
-            const res = await api<{ customer: Customer }>("PUT", "/account", { name });
-            setCustomer(res.customer);
-            setNameSaved(true);
-          }}
-        >
-          {(problems) => <Field name="name" label="Name" required maxLength={80} autoComplete="name" defaultValue={customer.name} problem={problems.name && "Enter your name."} />}
-        </ShopForm>
-        <p role="status" className="form-saved">
-          {saved && "Name saved."}
-        </p>
-      </section>
     </div>
+  );
+}
+
+function Profile({ customer }: { customer: Customer }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setNameSaved] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const close = () => {
+    setEditing(false);
+    title.current?.focus();
+  };
+  return (
+    <section aria-labelledby="profile">
+      <div className="account-title">
+        <h2 id="profile" ref={title} tabIndex={-1}>
+          Profile
+        </h2>
+        {!editing && (
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => {
+              setNameSaved(false);
+              setEditing(true);
+            }}
+          >
+            Edit name
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <ShopForm
+            label="Save name"
+            busy="Saving…"
+            send={async ({ name }) => {
+              const res = await api<{ customer: Customer }>("PUT", "/account", { name });
+              setCustomer(res.customer);
+              setNameSaved(true);
+              close();
+            }}
+          >
+            {(problems) => <Field name="name" label="Name" required maxLength={80} autoComplete="name" autoFocus defaultValue={customer.name} problem={problems.name && "Enter your name."} />}
+          </ShopForm>
+          <button className="text-btn" type="button" onClick={close}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <dl className="account-facts">
+          <div>
+            <dt>Name</dt>
+            <dd>{customer.name}</dd>
+          </div>
+          <div>
+            <dt>Email address</dt>
+            <dd>{customer.email}</dd>
+          </div>
+        </dl>
+      )}
+      <p role="status" className="form-saved">
+        {saved && "Name saved."}
+      </p>
+    </section>
+  );
+}
+
+/** Changed through an emailed link, the same way it was first chosen. */
+function Password({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [problem, setProblem] = useState("");
+  const send = async () => {
+    setState("sending");
+    setProblem("");
+    try {
+      await api("POST", "/auth/reset", { email });
+      setState("sent");
+    } catch (err) {
+      setProblem((err as Error).message);
+      setState("idle");
+    }
+  };
+  return (
+    <section aria-labelledby="password">
+      <h2 id="password">Password</h2>
+      <p>We’ll email you a link to choose a new one. Your other devices are signed out when you do.</p>
+      <button className="btn" type="button" disabled={state === "sending"} onClick={send}>
+        {state === "sending" ? "Sending…" : state === "sent" ? "Send it again" : "Change password"}
+      </button>
+      <p role="status" className="form-saved">
+        {state === "sent" && `Link sent to ${email}. It works once, for the next hour.`}
+      </p>
+      {problem && (
+        <p className="form-problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
   );
 }

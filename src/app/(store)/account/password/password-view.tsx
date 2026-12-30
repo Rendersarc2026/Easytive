@@ -11,9 +11,13 @@ import { Field, PasswordField, ShopForm } from "../form";
 
 type Link = { token: string; isNew: boolean } | null;
 let found: Link | undefined;
+let readFrom = "";
 
 function readLink(): Link {
-  const match = /^#token=([A-Za-z0-9_-]{43})(&new)?$/.exec(window.location.hash);
+  const { hash } = window.location;
+  // Once per link: React compares answers, and a fresh object each time looks like a change.
+  const match = hash === readFrom ? null : /^#token=([A-Za-z0-9_-]{43})(&new)?$/.exec(hash);
+  readFrom = hash;
   if (match) found = { token: match[1], isNew: Boolean(match[2]) };
   return (found ??= null);
 }

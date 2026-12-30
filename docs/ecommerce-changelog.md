@@ -6,6 +6,18 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: account page, icons and local emails
+
+**Changed**
+- `/account` is a profile page: initials, name and email, with links to saved products and the bag, on the left; name, password and addresses on the right. "Change password" emails the same one-use link as "Forgotten password?".
+- Header: account, saved and bag are icons, with the number of items on the bag. The account icon is filled when signed in.
+- Password boxes have an eye button inside them instead of a "Show password" link.
+- In development the API's terminal prints each email, link included. Elsewhere it still logs only the file name.
+
+**Fixed:** the page opened from an emailed link gave React a new answer on every check, which showed as "1 Issue" in development.
+
+**Checked:** API and site tests, lint, typechecks, build with the shop off, and a browser run of name change, password change, the eye, bag count, sign out and phone width, with no browser errors.
+
 ## 27 December 2026: Phases 1 and 2 checked again
 
 **Added:** the admin's product page lists recent stock changes, with the reason, note and who made them. They were saved before, but could not be seen.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ComponentProps, type ReactNode, type SubmitEvent } from "react";
+import { EyeIcon } from "@/components/shop/icons";
 import { ShopError } from "@/lib/shop-client";
 
 type Send = (values: Record<string, string>) => Promise<void>;
@@ -41,9 +42,9 @@ export function ShopForm({ send, label, busy, children }: { send: Send; label: s
   );
 }
 
-type FieldProps = Omit<ComponentProps<"input">, "id"> & { name: string; label: string; hint?: string; problem?: string; options?: [string, string][] };
+type FieldProps = Omit<ComponentProps<"input">, "id"> & { name: string; label: string; hint?: string; problem?: string; options?: [string, string][]; /** A button that sits inside the box, at its end. */ inside?: ReactNode };
 
-export function Field({ name, label, hint, problem, options, ...input }: FieldProps) {
+export function Field({ name, label, hint, problem, options, inside, ...input }: FieldProps) {
   const id = `f-${name}`;
   const described = [hint && `${id}-hint`, problem && `${id}-problem`].filter(Boolean).join(" ") || undefined;
   const shared = { id, name, "aria-describedby": described, "aria-invalid": problem ? true : undefined };
@@ -65,7 +66,10 @@ export function Field({ name, label, hint, problem, options, ...input }: FieldPr
           ))}
         </select>
       ) : (
-        <input {...input} {...shared} />
+        <div className="shop-input">
+          <input {...input} {...shared} />
+          {inside}
+        </div>
       )}
       {hint && <small id={`${id}-hint`}>{hint}</small>}
       {problem && (
@@ -83,23 +87,24 @@ export const PASSWORD_MIN = 10;
 export function PasswordField({ label, isNew = false, problem }: { label: string; isNew?: boolean; problem?: string }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="shop-password">
-      <Field
-        name="password"
-        label={label}
-        type={shown ? "text" : "password"}
-        required
-        minLength={isNew ? PASSWORD_MIN : undefined}
-        maxLength={128}
-        autoComplete={isNew ? "new-password" : "current-password"}
-        autoCapitalize="none"
-        spellCheck={false}
-        hint={isNew ? `At least ${PASSWORD_MIN} characters. A few unrelated words work well.` : undefined}
-        problem={problem}
-      />
-      <button className="text-btn" type="button" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
-        {shown ? "Hide password" : "Show password"}
-      </button>
-    </div>
+    <Field
+      name="password"
+      label={label}
+      type={shown ? "text" : "password"}
+      required
+      minLength={isNew ? PASSWORD_MIN : undefined}
+      maxLength={128}
+      autoComplete={isNew ? "new-password" : "current-password"}
+      autoCapitalize="none"
+      spellCheck={false}
+      hint={isNew ? `At least ${PASSWORD_MIN} characters. A few unrelated words work well.` : undefined}
+      problem={problem}
+      inside={
+        // The name stays "Show password"; aria-pressed says whether it is on.
+        <button className="shop-eye" type="button" aria-label="Show password" title={shown ? "Hide password" : "Show password"} aria-pressed={shown} onClick={() => setShown((s) => !s)}>
+          <EyeIcon off={shown} />
+        </button>
+      }
+    />
   );
 }

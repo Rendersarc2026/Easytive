@@ -20,7 +20,9 @@ import { emailToFiles, type SendEmail } from "./providers/email.js";
 
 type Dependencies = { env: Env; db: Db; logger: Logger; email?: SendEmail };
 
-export function createApp({ env, db, logger, email = emailToFiles(logger) }: Dependencies): Express {
+export function createApp({ env, db, logger, email }: Dependencies): Express {
+  // In development the terminal shows each email, so its link can be opened from there.
+  const send = email ?? emailToFiles(logger, { print: env.NODE_ENV === "development" ? console.log : undefined });
   const app = express();
   // Only a proxy on this machine (Next.js, later the web server) may say who the visitor is.
   app.set("trust proxy", "loopback");
@@ -46,7 +48,7 @@ export function createApp({ env, db, logger, email = emailToFiles(logger) }: Dep
   shop.use("/me", meRoutes(db));
   shop.use("/cart", cartRoutes(db, cookies));
   shop.use("/wishlist", wishlistRoutes(db));
-  shop.use("/auth", authRoutes({ db, cookies, send: email, siteUrl: env.SITE_URL }));
+  shop.use("/auth", authRoutes({ db, cookies, send, siteUrl: env.SITE_URL }));
   shop.use("/account", accountRoutes(db));
   shop.use("/addresses", addressRoutes(db));
   app.use("/api/v1", shop);

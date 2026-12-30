@@ -174,19 +174,47 @@
 .account-door > p { color: var(--muted); }
 .account-door strong { color: var(--ink); overflow-wrap: anywhere; }
 .account-other { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.account { max-width: 44rem; }
+/* Who you are on the left, what you can change on the right. */
+.account { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 44rem); gap: clamp(32px, 7vw, 120px); align-items: start; padding-top: clamp(32px, 5vw, 72px); }
+.account-who { position: sticky; top: 100px; display: grid; gap: 20px; }
+.account-badge { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--cloudy); font-family: var(--display); font-size: 2.1rem; line-height: 1; }
+.account-who h1 { font-size: clamp(1.9rem, 2.6vw, 2.5rem); overflow-wrap: anywhere; }
+.account-who div p { margin-top: 6px; color: var(--muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+.account-who ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.account-who li { border-bottom: 1px solid var(--hair); }
+.account-who li > * { display: flex; justify-content: space-between; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.account-who li > :hover { text-decoration: underline; text-underline-offset: 4px; }
+.account-who li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.account-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 24px; width: 100%; }
+.account-facts { width: 100%; margin: 0; }
+.account-facts div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 4px 16px; padding-block: 6px; }
+.account-facts dt { color: var(--muted); }
+.account-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .account { grid-template-columns: minmax(0, 1fr); }
+  .account-who { position: static; }
+}
+@media (max-width: 480px) { .account-facts div { grid-template-columns: minmax(0, 1fr); } }
 .account section { display: grid; justify-items: start; gap: 14px; padding-block: 28px; border-top: 1px solid var(--hair); }
+.account section:first-child { padding-top: 0; border-top: 0; }
 .account section h2 { font-size: 1.6rem; }
-.account .shop-head p { overflow-wrap: anywhere; }
+.account section > p:not([class]) { color: var(--muted); }
+.account section > [role="status"]:empty { margin-top: -14px; }
 .shop-form { display: grid; gap: 18px; width: 100%; max-width: 26rem; justify-items: start; }
-.shop-field, .shop-password { display: grid; gap: 6px; width: 100%; }
+.shop-field { display: grid; gap: 6px; width: 100%; }
 .shop-field label { font-size: 0.92rem; }
 .shop-field label span { color: var(--muted); }
 .shop-field small { color: var(--muted); font-size: 0.85rem; }
 .shop-field small.form-problem { color: #96301f; }
 .shop-field input, .shop-field select { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #8a877f; border-radius: 6px; background: var(--white); color: var(--ink); font: inherit; }
 .shop-field [aria-invalid], .shop-field :user-invalid { border-color: #96301f; }
-.shop-password .text-btn { justify-self: start; padding-block: 6px; }
+.shop-input { position: relative; }
+.shop-input:has(.shop-eye) input { padding-right: 52px; }
+.shop-input input::-ms-reveal { display: none; }
+.shop-eye { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.shop-eye:hover, .shop-eye[aria-pressed="true"] { color: var(--ink); }
+.shop-eye:focus-visible { outline-offset: -4px; }
+.shop-eye svg { width: 22px; height: 22px; }
 .addresses { display: grid; gap: 20px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .addresses address { font-style: normal; line-height: 1.6; }
 .tag { margin-left: 10px; padding: 2px 8px; border-radius: 99px; background: var(--cloudy); font-size: 0.78rem; }
