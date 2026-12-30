@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import type { Db } from "../../db.js";
 import { adminId } from "../../middleware/admin-session.js";
 import { endpoint, pageQuery } from "../../middleware/validate.js";
@@ -33,6 +34,13 @@ export function adminProductRoutes(db: Db): Router {
   router.put(
     "/products/:id",
     endpoint({ params: idParams, body: productBody }, async ({ params, body }, _req, res) => void res.json({ product: await products.updateProduct(db, params.id, body, adminId(res)) })),
+  );
+  router.put(
+    "/products/:id/live",
+    endpoint({ params: idParams, body: z.object({ isLive: z.boolean() }) }, async ({ params, body }, _req, res) => {
+      await products.setLive(db, params.id, body.isLive, adminId(res));
+      res.status(204).end();
+    }),
   );
   router.delete(
     "/products/:id",

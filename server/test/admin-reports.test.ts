@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { csv } from "../src/modules/reports/reports.js";
-import { admin, adminSession, bank, db, newEmail, onSale, shopper, signUp, unique, type Shopper } from "./helpers.js";
+import { admin, adminSession, bank, db, newEmail, onSale, outbox, PASSWORD, shopper, signUp, unique, type Shopper } from "./helpers.js";
 import { settle } from "../src/modules/orders/settle.js";
 
 let api: ReturnType<typeof admin>;
@@ -50,6 +50,42 @@ describe("customers", () => {
     expect(new Set([...first.customers, ...second.customers].map((c: { email: string }) => c.email)).size).toBe(21);
     expect(await list(1)).toMatchObject({ page: 1 });
     await api.get("/customers?page=0").expect(400);
+  });
+});
+
+describe("blocking a customer", () => {
+  const block = (email: string, blocked: boolean) => api.put("/customers/block", { email, blocked });
+
+  test("signs them out, refuses sign-in, links and orders, and keeps what they ordered; unblocking undoes it", async () => {
+    const { email, browser } = await signUp();
+    const order = await paid({ email, browser });
+    const pack = await onSale();
+    await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 }).expect(200);
+    await block(email.toUpperCase(), true).expect(204);
+    expect((await browser.get("/me").expect(200)).body.customer).toBeNull();
+    expect((await browser.post("/auth/sign-in", { email, password: PASSWORD }).expect(403)).body.error.code).toBe("blocked");
+    expect((await browser.post("/auth/sign-in", { email, password: "not the password" }).expect(401)).body.error.code).toBe("wrong_details");
+    const sent = outbox.length;
+    await browser.post("/auth/reset", { email }).expect(202);
+    expect(outbox.length).toBe(sent);
+    const row = async () => (await api.get(`/customers?${new URLSearchParams({ q: email })}`).expect(200)).body.customers[0];
+    expect(await row()).toMatchObject({ isBlocked: true, orders: 1 });
+    await api.get(`/orders/${order.id}`).expect(200);
+    await expect(paid({ email })).rejects.toThrow(/403/);
+
+    await block(email, false).expect(204);
+    expect(await row()).toMatchObject({ isBlocked: false });
+    await browser.post("/auth/sign-in", { email, password: PASSWORD }).expect(200);
+    await paid({ email });
+  });
+
+  test("works for a guest, not for an address nobody has used, and only for owners", async () => {
+    const { email } = await paid();
+    await block(email, true).expect(204);
+    await expect(paid({ email })).rejects.toThrow(/403/);
+    await block(newEmail(), true).expect(404);
+    const staff = admin((await adminSession({ access: "staff" })).token);
+    await staff.put("/customers/block", { email, blocked: false }).expect(403);
   });
 });
 

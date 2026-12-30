@@ -7,6 +7,8 @@ import { formatPaise } from "@/lib/catalogue";
 import { couponState } from "@/lib/coupon-form";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
+import { RowSwitch } from "../row-action";
+import { setCouponOn } from "../row-actions";
 
 export const metadata: Metadata = { title: "Coupons" };
 
@@ -53,6 +55,7 @@ export default async function CouponsPage({ searchParams }: PageProps<"/admin/co
                 <th scope="col">Used</th>
                 <th scope="col">Given</th>
                 <th scope="col">Status</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -71,6 +74,18 @@ export default async function CouponsPage({ searchParams }: PageProps<"/admin/co
                   </td>
                   <td className="pa-num">{formatPaise(c.givenPaise)}</td>
                   <td>{couponState(c, now)}</td>
+                  <td>
+                    <div className="pa-rowactions">
+                      <Link className="a-btn small ghost" href={`/admin/coupons/${c.id}`} prefetch={false} aria-label={`Edit ${c.code}`}>
+                        Edit
+                      </Link>
+                      {c.isActive ? (
+                        <RowSwitch action={setCouponOn} id={c.id} on={false} label="Switch off" confirm={{ title: `Switch off ${c.code}?`, message: "Customers can’t use it any more. You can switch it back on later.", mild: true }} />
+                      ) : (
+                        <RowSwitch action={setCouponOn} id={c.id} on label="Switch on" confirm={{ title: `Switch on ${c.code}?`, message: "Customers can use it at checkout, within its days and limits.", mild: true }} />
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

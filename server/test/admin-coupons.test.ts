@@ -78,3 +78,14 @@ describe("finding an order", () => {
     for (const q of ["%", "_", "nobody at all", "99999999999999999999"]) expect(await found(q), q).not.toContain(id);
   });
 });
+
+test("a coupon is switched on and off without touching its rules", async () => {
+  const code = `SW${Date.now()}`;
+  const rules = { kind: "percent", value: 15, minSubtotalPaise: 500_00, maxDiscountPaise: null, startsAt: null, endsAt: null, maxUses: 9, maxUsesPerEmail: 1 };
+  const { coupon } = (await api.post("/coupons", { code, ...rules, isActive: true }).expect(201)).body;
+  await api.put(`/coupons/${coupon.id}/on`, { isActive: false }).expect(204);
+  expect((await api.get(`/coupons/${coupon.id}`).expect(200)).body.coupon).toMatchObject({ code, ...rules, isActive: false });
+  await api.put(`/coupons/${coupon.id}/on`, { isActive: true }).expect(204);
+  expect((await api.get(`/coupons/${coupon.id}`).expect(200)).body.coupon.isActive).toBe(true);
+  await api.put("/coupons/00000000-0000-4000-8000-000000000000/on", { isActive: true }).expect(404);
+});

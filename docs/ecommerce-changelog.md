@@ -6,6 +6,13 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: buttons in the admin tables, and blocking customers
+
+- **Customers:** Block and Unblock (owners only). A blocked person is signed out at once, can't sign in or set a new password, and can't place an order as a guest with that email. Orders they already have go on as before, refunds included. The message about it shows only after the right password.
+- A block is on the email address (new table `shop.blocked_email`, migration `blocked_emails`), so it covers guests too. Someone who uses another address is not stopped.
+- **Coupons:** Edit, and Switch on or off. **Products:** Edit, and Show or Hide. **Orders:** the next step. Packed and delivered are one click; shipping, cash on delivery, requests and refunds open the order.
+- New API: `PUT /admin/customers/block`, `/admin/coupons/:id/on`, `/admin/products/:id/live`.
+
 ## 30 December 2026: rows on a page
 
 - Under every admin table: a choice of 10, 20, 30, 40 or 50 rows, once there are more than 10. The choice is kept on that device (cookie `admin-rows`) for all the tables, and the row at the top stays on the page.

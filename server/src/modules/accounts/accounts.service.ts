@@ -4,6 +4,7 @@ import { hashToken, newToken } from "../../lib/tokens.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Customer } from "../../middleware/shopper.js";
 import type { SendEmail } from "../../providers/email.js";
+import { isBlocked } from "../customers/blocks.js";
 
 type Mailer = { send: SendEmail; siteUrl: string };
 type Purpose = "sign_up" | "reset";
@@ -26,7 +27,7 @@ async function newLink(db: Db, email: string, purpose: Purpose, siteUrl: string)
  */
 export async function sendLink(db: Db, { send, siteUrl }: Mailer, email: string, purpose: Purpose): Promise<void> {
   const customer = await db.customer.findUnique({ where: { email }, select: { isActive: true } });
-  if (customer && !customer.isActive) return;
+  if ((customer && !customer.isActive) || (await isBlocked(db, email))) return;
 
   if (purpose === "sign_up" && !customer) {
     const link = await newLink(db, email, "sign_up", siteUrl);
@@ -76,7 +77,7 @@ export async function setPassword(db: Db, input: { token: string; password: stri
   return db.$transaction(async (tx) => {
     // Claimed in one statement: of two uses at once, one gets nothing.
     const claimed = await tx.emailLink.updateMany({ where: usable, data: { usedAt: new Date() } });
-    if (!claimed.count) throw expired();
+    if (!claimed.count || (await isBlocked(tx, email))) throw expired();
     await tx.emailLink.updateMany({ where: { email, usedAt: null }, data: { isActive: false } });
     const customer = await tx.customer.upsert({ where: { email }, create: { email, name: input.name ?? "", passwordHash }, update: { passwordHash }, select: seen });
     await tx.customerSession.updateMany({ where: { customerId: customer.id, isActive: true }, data: { isActive: false } });
@@ -87,5 +88,7 @@ export async function setPassword(db: Db, input: { token: string; password: stri
 export async function signIn(db: Db, email: string, password: string): Promise<Customer> {
   const customer = await db.customer.findFirst({ where: { email, isActive: true }, select: { ...seen, passwordHash: true } });
   if (!(await verifyPassword(password, customer?.passwordHash)) || !customer) throw new ApiError(401, "wrong_details", "That email and password don't match an account.");
+  // Only after the right password, so nobody else can find out.
+  if (await isBlocked(db, email)) throw new ApiError(403, "blocked", "This account can't be used. Please contact us if you think this is a mistake.");
   return { id: customer.id, email: customer.email, name: customer.name };
 }

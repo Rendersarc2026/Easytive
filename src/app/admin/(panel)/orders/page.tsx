@@ -8,6 +8,7 @@ import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
 import { SearchBox } from "../search-box";
 import { paymentLabel, STATUSES, when } from "./labels";
+import { NextStep } from "./next-step";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -26,7 +27,7 @@ const FILTERS = [
 ];
 
 export default async function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
-  await requireUser();
+  const user = await requireUser();
   if (!SHOP_ENABLED) notFound();
   const asked = await searchParams;
   const filter = FILTERS.find(([value]) => value === asked.filter)?.[0] ?? "";
@@ -95,6 +96,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                 <th scope="col">Total</th>
                 <th scope="col">Status</th>
                 <th scope="col">Payment</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -117,6 +119,11 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   </td>
                   <td>
                     <span className={o.refundDue ? "pa-count out" : undefined}>{paymentLabel(o)}</span>
+                  </td>
+                  <td>
+                    <div className="pa-rowactions">
+                      <NextStep order={o} isOwner={user.access === "owner"} />
+                    </div>
                   </td>
                 </tr>
               ))}

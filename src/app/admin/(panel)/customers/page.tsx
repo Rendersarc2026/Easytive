@@ -6,6 +6,8 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
+import { RowSwitch } from "../row-action";
+import { setCustomerBlocked } from "../row-actions";
 import { SearchBox } from "../search-box";
 
 export const metadata: Metadata = { title: "Customers" };
@@ -40,12 +42,16 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                 <th scope="col">Orders</th>
                 <th scope="col">Spent</th>
                 <th scope="col">Last order</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               {customers.map((c) => (
                 <tr key={c.email}>
-                  <th scope="row">{c.name}</th>
+                  <th scope="row">
+                    {c.name}
+                    {c.isBlocked && <small>Blocked</small>}
+                  </th>
                   <td>{c.email}</td>
                   <td>{c.hasAccount ? "Yes" : "Guest"}</td>
                   <td>
@@ -59,6 +65,21 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                   </td>
                   <td className="pa-num">{formatPaise(c.spentPaise)}</td>
                   <td>{c.lastOrderAt ? day.format(new Date(c.lastOrderAt)) : "-"}</td>
+                  <td>
+                    <div className="pa-rowactions">
+                      {c.isBlocked ? (
+                        <RowSwitch action={setCustomerBlocked} id={c.email} on={false} label="Unblock" confirm={{ title: `Unblock ${c.name}?`, message: `${c.email} will be able to sign in and order again.`, mild: true }} />
+                      ) : (
+                        <RowSwitch
+                          action={setCustomerBlocked}
+                          id={c.email}
+                          on
+                          label="Block"
+                          confirm={{ title: `Block ${c.name}?`, message: `${c.email} is signed out at once, and can’t sign in or place new orders. Orders already placed don’t change. You can unblock them later.` }}
+                        />
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

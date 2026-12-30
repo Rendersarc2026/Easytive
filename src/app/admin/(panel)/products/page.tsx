@@ -6,6 +6,8 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
+import { RowSwitch } from "../row-action";
+import { setProductShown } from "../row-actions";
 import { StockCount } from "./product-form";
 
 export const metadata: Metadata = { title: "Products" };
@@ -54,6 +56,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                 <th scope="col">Category</th>
                 <th scope="col">Packs, price and stock</th>
                 <th scope="col">Shop</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -76,6 +79,18 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     ))}
                   </td>
                   <td>{p.isLive ? "Showing" : "Hidden"}</td>
+                  <td>
+                    <div className="pa-rowactions">
+                      <Link className="a-btn small ghost" href={`/admin/products/${p.id}`} prefetch={false} aria-label={`Edit ${p.name}`}>
+                        Edit
+                      </Link>
+                      {p.isLive ? (
+                        <RowSwitch action={setProductShown} id={p.id} on={false} label="Hide" confirm={{ title: `Hide ${p.name}?`, message: "It leaves the shop, and nobody can buy it. You can show it again later.", mild: true }} />
+                      ) : (
+                        <RowSwitch action={setProductShown} id={p.id} on label="Show" confirm={{ title: `Show ${p.name} in the shop?`, message: "Customers can see it, and buy it while it is in stock.", mild: true }} />
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

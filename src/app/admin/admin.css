@@ -1472,6 +1472,37 @@ html:has(.a-shell[data-menu="open"]) {
   color: #6b4a0c;
 }
 
+/* Buttons no taller than the row's text needs. */
+.pa-rowactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: -6px;
+}
+
+.pa-rowactions .a-btn {
+  white-space: nowrap;
+}
+
+/* Quiet in the row; the question it opens keeps its strong button. */
+.pa-switch .a-actions > .a-btn {
+  border-color: currentColor;
+  background: transparent;
+  color: #22201e;
+}
+
+.pa-switch .a-actions > .a-btn.danger {
+  color: #a3341f;
+}
+
+.pa-switch .a-actions > .a-btn:hover {
+  background: #f3f0ea;
+}
+
+.pa-rowactions .pa-saved:empty {
+  display: none;
+}
+
 .pa-line {
   display: grid;
   grid-template-columns: 1fr 6rem 9.5rem;

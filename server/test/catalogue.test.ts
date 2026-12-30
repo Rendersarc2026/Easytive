@@ -280,3 +280,13 @@ describe("the shop's list", () => {
     expect([slugs.includes(real.slug), slugs.includes(sample.slug)]).toEqual([true, false]);
   });
 });
+
+test("a product is hidden and shown without touching the rest of it", async () => {
+  const p = await create();
+  const before = (await api.get(`/products/${p.id}`).expect(200)).body.product;
+  await api.put(`/products/${p.id}/live`, { isLive: false }).expect(204);
+  expect(await listed(p.slug)).toEqual([]);
+  await api.put(`/products/${p.id}/live`, { isLive: true }).expect(204);
+  expect(await listed(p.slug)).toHaveLength(1);
+  expect((await api.get(`/products/${p.id}`).expect(200)).body.product).toEqual({ ...before, updatedAt: expect.any(String) });
+});

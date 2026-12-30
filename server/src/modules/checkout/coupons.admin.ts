@@ -82,5 +82,13 @@ export function adminCouponRoutes(db: Db): Router {
       res.json({ coupon: await getCoupon(db, id) });
     }),
   );
+  router.put(
+    "/coupons/:id/on",
+    endpoint({ params: idParams, body: z.object({ isActive: z.boolean() }) }, async ({ params: { id }, body }, _req, res) => {
+      const { count } = await db.coupon.updateMany({ where: { id }, data: body });
+      if (!count) throw new ApiError(404, "not_found", "Coupon not found.");
+      res.status(204).end();
+    }),
+  );
   return router;
 }

@@ -215,6 +215,12 @@ export async function updateProduct(db: Db, id: string, body: ProductBody, actor
   });
 }
 
+/** Shows it in the shop or hides it, and changes nothing else. */
+export async function setLive(db: Db, id: string, isLive: boolean, actorId: string): Promise<void> {
+  const { count } = await db.product.updateMany({ where: { id, isActive: true }, data: { isLive, updatedBy: actorId } });
+  if (!count) throw notFound("Product");
+}
+
 export async function deleteProduct(db: Db, id: string, actorId: string): Promise<void> {
   const { count } = await db.product.updateMany({ where: { id, isActive: true }, data: { isActive: false, updatedBy: actorId } });
   if (!count) throw notFound("Product");

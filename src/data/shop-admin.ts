@@ -78,6 +78,7 @@ export const getAdminProduct = (id: string): Promise<AdminProduct | null> =>
   call<{ product: AdminProduct }>("GET", `/products/${encodeURIComponent(id)}`).then((res) => res.product, orNull);
 
 export const createProduct = async (body: ProductBody) => (await call<{ product: AdminProduct }>("POST", "/products", body)).product;
+export const showProduct = (id: string, isLive: boolean) => call<void>("PUT", `/products/${encodeURIComponent(id)}/live`, { isLive });
 export const updateProduct = async (id: string, body: ProductBody) => (await call<{ product: AdminProduct }>("PUT", `/products/${id}`, body)).product;
 export const deleteProduct = (id: string) => call<void>("DELETE", `/products/${id}`);
 export const addProductImage = (id: string, image: { mediaKey: string; alt: string }) => call<object>("POST", `/products/${id}/images`, image);
@@ -109,7 +110,8 @@ export const getInvoice = (id: string): Promise<Response | null> => request("GET
 
 // ---- Customers and sales --------------------------------------------------------------
 
-export type CustomerRow = { email: string; name: string; hasAccount: boolean; orders: number; spentPaise: number; lastOrderAt: string | null };
+export type CustomerRow = { email: string; name: string; hasAccount: boolean; isBlocked: boolean; orders: number; spentPaise: number; lastOrderAt: string | null };
+export const blockCustomer = (email: string, blocked: boolean) => call<void>("PUT", "/customers/block", { email, blocked });
 export type CustomerPage = { customers: CustomerRow[] } & Page;
 export function listCustomers(query: { q: string; page: string }): Promise<CustomerPage> {
   return callPage<CustomerPage>("/customers", query);
@@ -140,6 +142,7 @@ export type Coupon = CouponBody & { id: string; code: string; uses: number; give
 export const listCoupons = (page: string) => callPage<{ coupons: Coupon[] } & Page>("/coupons", { page });
 export const getCoupon = (id: string): Promise<Coupon | null> => call<{ coupon: Coupon }>("GET", `/coupons/${encodeURIComponent(id)}`).then((res) => res.coupon, orNull);
 export const createCoupon = (body: CouponBody & { code: string }) => call<object>("POST", "/coupons", body);
+export const switchCoupon = (id: string, isActive: boolean) => call<void>("PUT", `/coupons/${encodeURIComponent(id)}/on`, { isActive });
 export const updateCoupon = (id: string, body: CouponBody) => call<object>("PUT", `/coupons/${encodeURIComponent(id)}`, body);
 
 // ---- Settings ------------------------------------------------------------------------
