@@ -98,6 +98,10 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Products reach the site through `src/data/shop.ts` (cached, tag `catalogue`) and the admin through `src/data/shop-admin.ts` (session token as Bearer). Any change to products or stock must call `updateTag("catalogue")`.
 - Store pages live in `src/app/(store)`; add each new address to `STORE_PAGES` in `src/lib/shop.ts`. Browser code reads the bag, account and saved products with `useShop()` (`src/lib/shop-client.ts`).
 - Shopper routes go on the `shop` router in `server/src/app.ts` (refuses requests from other websites, reads the cookies). Use `customerOf(res)` where an account is needed. Emails land in `server/.outbox/`.
+- Money is whole paise. Totals come from `quote` / `placeOrder` in `server/src/modules/checkout`; the browser's figure is only compared, never charged.
+- Only `settle()` (`server/src/modules/orders/settle.ts`) may mark an online order paid, and only with a payment fetched from Razorpay or in a signed webhook. Change stock, status and coupons through `holds.ts`; lock in the order cart, order, packs, coupon.
+- Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
+- An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.
 - Every store page needs its own `if (!SHOP_ENABLED) notFound()`; the layout's check alone still lets the build call the API.
 - Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
 - Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.

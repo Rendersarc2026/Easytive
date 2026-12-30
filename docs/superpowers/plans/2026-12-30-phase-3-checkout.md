@@ -20,10 +20,10 @@ Local databases only. Money in whole paise. New tables: `@@schema("shop")`, `is_
 
 ## Tasks
 
-- [ ] 1. **Money rules and tables.** `modules/checkout/totals.ts` (`shareDiscount`, `couponDiscount`, `totals`), `modules/invoices/tax.ts` (`splitTax`, `financialYear`, `invoiceNumber`), `shared/pincodes.ts` (`pinMatchesState`), settings groups `delivery`, `cod`, `returns`, `seller`. Tables: `order`, `order_item`, `order_event`, `payment`, `webhook_event`, `coupon`, `coupon_redemption`, `invoice`.
-- [ ] 2. **Placing an order.** `POST /checkout/quote`, `POST /checkout`; holds, reuse, coupons, cash on delivery; `providers/razorpay.ts`; own holds in `cart.service.ts`.
-- [ ] 3. **Getting paid.** `settle()`, `POST /checkout/:id/confirm`, `POST /webhooks/razorpay`, `GET /orders/:id`, `sweep()` for holds, emails and old rows.
-- [ ] 4. **Invoice PDF.** `GET /orders/:id/invoice.pdf`.
-- [ ] 5. **Admin API and screens.** `/admin/settings`, `/admin/orders`.
-- [ ] 6. **Store pages.** `/checkout`, `/order`, bag button, security policy for `/checkout`.
+- [x] 1. **Money rules and tables.** `modules/checkout/totals.ts` (`shareDiscount`, `couponDiscount`, `totals`), `modules/invoices/tax.ts` (`splitTax`, `financialYear`, `invoiceNumber`), `shared/pincodes.ts` (`pinMatchesState`), settings groups `delivery`, `cod`, `returns`, `seller`. Tables: `order`, `order_item`, `order_event`, `payment`, `webhook_event`, `coupon`, `coupon_redemption`, `invoice`.
+- [x] 2. **Placing an order.** `POST /checkout/quote`, `POST /checkout`; holds, reuse, coupons, cash on delivery; `providers/razorpay.ts`; own holds in `cart.service.ts`.
+- [x] 3. **Getting paid.** `settle()`, `POST /orders/:id/confirm`, `POST /webhooks/razorpay`, `GET /orders/:id`, `sweep()` for holds, emails and old rows.
+- [x] 4. **Invoice PDF.** `GET /orders/:id/invoice.pdf`.
+- [x] 5. **Admin API and screens.** `/admin/settings`, `/admin/orders`.
+- [x] 6. **Store pages.** `/checkout`, `/order`, bag button, security policy for `/checkout`.
 - [ ] 7. **Checks.** Real Razorpay test payments in a browser, shop-off build, security and code review, docs.

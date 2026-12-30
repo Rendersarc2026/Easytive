@@ -7,8 +7,31 @@ import { formatPaise } from "@/lib/catalogue";
 import { api, send, type Order } from "@/lib/shop-client";
 import { STATES } from "../../../../server/src/shared/states";
 
-// The address is /order#id=…&key=…. What follows the # never leaves the browser
-// except as the header the shop asks for.
+// The address is /order#id=…&key=…. The key opens the order, so it is taken out
+// of the address at once, where other scripts and the browser's history would
+// see it. This tab remembers it, so a refresh or the Back button still works.
+
+const LINK = /^#id=([0-9a-f-]{36})(?:&key=([A-Za-z0-9_-]{43}))?$/;
+const KEPT = "easytive-order";
+let kept: string | undefined;
+
+function readLink(): string {
+  const { hash } = window.location;
+  if (hash) return hash;
+  try {
+    return (kept ??= sessionStorage.getItem(KEPT) ?? "");
+  } catch {
+    // Storage is blocked: this page still remembers it, a refresh won't.
+    return kept ?? "";
+  }
+}
+function keepLink(link: string) {
+  kept = link;
+  try {
+    sessionStorage.setItem(KEPT, link);
+  } catch {}
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+}
 
 const onHashChange = (tell: () => void) => {
   window.addEventListener("hashchange", tell);
@@ -18,10 +41,13 @@ const WAIT_MS = 4_000;
 const TRIES = 15;
 
 export function OrderView() {
-  const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => null);
-  if (hash === null) return <Waiting>Loading your order…</Waiting>;
-  const found = /^#id=([0-9a-f-]{36})(?:&key=([A-Za-z0-9_-]{43}))?$/.exec(hash);
-  return found ? <Found key={hash} id={found[1]} orderKey={found[2]} /> : <Missing />;
+  const link = useSyncExternalStore(onHashChange, readLink, () => null);
+  useEffect(() => {
+    if (link && window.location.hash) keepLink(link);
+  }, [link]);
+  if (link === null) return <Waiting>Loading your order…</Waiting>;
+  const found = LINK.exec(link);
+  return found ? <Found key={link} id={found[1]} orderKey={found[2]} /> : <Missing />;
 }
 
 const Waiting = ({ children }: { children: string }) => (

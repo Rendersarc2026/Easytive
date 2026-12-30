@@ -6,6 +6,36 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: Phase 3, checkout and payment
+
+**Changed**
+- `/checkout` for guests and customers: contact, address with PIN check, coupon, totals, payment. Razorpay's window opens on top of the page.
+- `/order` shows the result, and is the page the confirmation email links to. The link holds the order's key after the `#`, so it never reaches a log.
+- Placing an order holds its stock for 15 minutes. Unpaid orders are closed every half minute, after asking Razorpay once more whether they were paid.
+- Cash on delivery works but is off. Coupons work; `TEST10` (10% off) is there to try. Their admin screen comes in Phase 4.
+- Invoice PDF with CGST and SGST, or IGST, by state. It says SAMPLE until the company details, HSN codes and GST rates are filled in.
+- Admin: Orders (list, order page, invoice) and Shop settings (delivery, cash on delivery, returns, company details).
+
+**Decided**
+- A payment that arrives late still completes the order if the stock is there, the coupon is within its limit and the order is under a day old. Otherwise it is marked "Refund due" in the admin. Until Phase 4 that refund is made in the Razorpay dashboard.
+- Only `/checkout` may load Razorpay. Every other page keeps the strict policy, so links to checkout are full page loads.
+- A timer inside the API does the background work instead of pg-boss. It finds work by looking in the database, so nothing is lost in a restart.
+- Rs. 49 delivery below Rs. 999 is a stand-in until the client decides.
+
+**Fixed**
+- Times in the store's tables were saved 5½ hours out on this computer, because Prisma's adapter ignores the database's time zone. The API now connects in UTC. Local rows saved before this keep their old times.
+- A tap on "Add to bag" before the page was ready could be lost. The button now waits.
+- Analytics that had started on a public page kept running on the bag, account and order pages (since Phase 2). Those pages now load afresh without it. The order key is also taken out of the address as soon as the page opens. Checked on a build with stand-in analytics.
+
+**Checked**
+- API tests cover: success, failed payment, repeated webhook, forged signature, someone else's payment, wrong amount, ten shoppers after the last pack, double click, Razorpay down, late payment, coupon limits.
+- In a browser with Razorpay's test mode: paid by card and by netbanking, a declined payment, a closed window, and a cash order at phone width.
+- Shop off: `/checkout` and `/order` give the normal 404 page, and nothing on the public pages mentions them.
+
+**Open**
+- Razorpay's webhooks are tested only with messages we sign ourselves, because Razorpay cannot reach this computer.
+- An accountant must confirm the tax on delivery (now the highest rate in the order) and the invoice layout.
+
 ## 30 December 2026: account page, icons and local emails
 
 **Changed**
