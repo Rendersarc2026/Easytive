@@ -9,29 +9,13 @@ import { STATES } from "../../../../server/src/shared/states";
 
 // The address is /order#id=…&key=…. The key opens the order, so it is taken out
 // of the address at once, where other scripts and the browser's history would
-// see it. This tab remembers it, so a refresh or the Back button still works.
+// see it. It is kept with this one entry in the tab's history: a refresh and the
+// Back button still work, and no other page can read it.
 
 const LINK = /^#id=([0-9a-f-]{36})(?:&key=([A-Za-z0-9_-]{43}))?$/;
-const KEPT = "easytive-order";
-let kept: string | undefined;
 
-function readLink(): string {
-  const { hash } = window.location;
-  if (hash) return hash;
-  try {
-    return (kept ??= sessionStorage.getItem(KEPT) ?? "");
-  } catch {
-    // Storage is blocked: this page still remembers it, a refresh won't.
-    return kept ?? "";
-  }
-}
-function keepLink(link: string) {
-  kept = link;
-  try {
-    sessionStorage.setItem(KEPT, link);
-  } catch {}
-  window.history.replaceState(window.history.state, "", window.location.pathname);
-}
+const readLink = (): string => window.location.hash || ((window.history.state as { orderLink?: string } | null)?.orderLink ?? "");
+const keepLink = (orderLink: string) => window.history.replaceState({ ...window.history.state, orderLink }, "", window.location.pathname);
 
 const onHashChange = (tell: () => void) => {
   window.addEventListener("hashchange", tell);
