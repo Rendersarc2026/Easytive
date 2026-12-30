@@ -14,10 +14,12 @@ import { addressRoutes } from "./modules/addresses/addresses.js";
 import { cartRoutes } from "./modules/cart/cart.routes.js";
 import { adminCouponRoutes } from "./modules/checkout/coupons.admin.js";
 import { checkoutRoutes, orderRoutes, webhookRoutes, type StoreServices } from "./modules/checkout/checkout.routes.js";
+import { customerRoutes } from "./modules/customers/customers.admin.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { meRoutes } from "./modules/me/me.js";
 import { adminOrderRoutes } from "./modules/orders/orders.admin.js";
 import { adminProductRoutes, productRoutes } from "./modules/products/products.routes.js";
+import { reportRoutes } from "./modules/reports/reports.js";
 import { wishlistRoutes } from "./modules/wishlist/wishlist.js";
 import { emailToFiles, type SendEmail } from "./providers/email.js";
 import { razorpay, type PaymentProvider } from "./providers/razorpay.js";
@@ -57,7 +59,7 @@ export function createApp(env: Env, services: StoreServices): Express {
 
   app.use("/api/v1/health", healthRoutes(db));
   app.use("/api/v1/products", productRoutes(db));
-  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db));
+  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db), customerRoutes(db), reportRoutes(db));
 
   // Everything below acts for whoever the shop's cookies say is visiting.
   const cookies = shopCookies(env.NODE_ENV === "production");

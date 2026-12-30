@@ -10,7 +10,7 @@ import { readSettings, saveSettings, settingsShape } from "../settings/settings.
 import { adminOrder, listOrders, ORDER_FILTERS } from "./orders.service.js";
 import { sendRefunds, stepBody, takeStep } from "./steps.js";
 
-const listQuery = z.object({ q: z.string().trim().max(100).optional(), filter: z.enum(ORDER_FILTERS).optional(), before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
+const listQuery = z.object({ q: z.string().trim().max(100).optional(), customer: z.string().trim().toLowerCase().max(254).optional(), filter: z.enum(ORDER_FILTERS).optional(), before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
 
 /** Mounted behind requireAdmin. */
 export function adminOrderRoutes(services: StoreServices): Router {

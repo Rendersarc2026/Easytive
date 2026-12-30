@@ -101,6 +101,33 @@ export const stepOrder = (id: string, step: OrderStep) => call<object>("POST", `
 export const refundOrder = (id: string) => call<object>("POST", `/orders/${encodeURIComponent(id)}/refund`, {}, REFUND_WAIT_MS);
 export const getInvoice = (id: string): Promise<Response | null> => request("GET", `/orders/${encodeURIComponent(id)}/invoice.pdf`).catch(orNull);
 
+// ---- Customers and sales --------------------------------------------------------------
+
+export type CustomerRow = { email: string; name: string; hasAccount: boolean; orders: number; spentPaise: number; lastOrderAt: string | null };
+export type CustomerPage = { customers: CustomerRow[]; more: boolean };
+export function listCustomers(query: { q: string; page: string }): Promise<CustomerPage> {
+  return call<CustomerPage>("GET", `/customers?${new URLSearchParams(query)}`);
+}
+
+export type Period = { from: string; to: string };
+export type Sales = Period & {
+  orders: number;
+  salesPaise: number;
+  discountPaise: number;
+  shippingPaise: number;
+  cashFeePaise: number;
+  onlinePaise: number;
+  cashPaise: number;
+  cashDuePaise: number;
+  cancelledOrders: number;
+  cancelledPaise: number;
+  days: { day: string; orders: number; paise: number }[];
+  products: { name: string; packName: string; quantity: number; paise: number }[];
+};
+export const getSales = async (period: Period) => (await call<{ sales: Sales }>("GET", `/sales?${new URLSearchParams(period)}`)).sales;
+/** Null when the period makes no sense. */
+export const getSalesFile = (period: Period): Promise<Response | null> => request("GET", `/sales.csv?${new URLSearchParams(period)}`, undefined, 60_000).catch(orNull);
+
 // ---- Coupons -------------------------------------------------------------------------
 
 export type Coupon = CouponBody & { id: string; code: string; uses: number; givenPaise: number };

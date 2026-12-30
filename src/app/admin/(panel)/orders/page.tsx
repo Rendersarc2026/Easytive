@@ -28,13 +28,24 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const filter = FILTERS.find(([value]) => value === asked.filter)?.[0] ?? "";
   const before = /^\d{1,9}$/.test(String(asked.before)) ? String(asked.before) : "";
   const q = String(asked.q ?? "").trim().slice(0, 100);
-  const kept = { ...(q && { q }), ...(filter && { filter }) };
+  const customer = String(asked.customer ?? "").trim().slice(0, 254);
+  const kept = { ...(customer && { customer }), ...(q && { q }), ...(filter && { filter }) };
   const { orders, refundsDue, next } = await listOrders({ ...kept, ...(before && { before }) });
   const link = (query: Record<string, string>) => `/admin/orders${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   return (
     <>
       <header className="bp-head">
-        <h1>Orders</h1>
+        <div>
+          <h1>Orders</h1>
+          {customer && (
+            <p className="bp-count">
+              Only from {customer}.{" "}
+              <Link href="/admin/orders" prefetch={false}>
+                Show everyone’s
+              </Link>
+            </p>
+          )}
+        </div>
       </header>
       {refundsDue > 0 && filter !== "refund" && (
         <div className="pa-alert">
@@ -49,6 +60,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
       <search>
         <form action="/admin/orders" className="pa-find">
           {filter && <input type="hidden" name="filter" value={filter} />}
+          {customer && <input type="hidden" name="customer" value={customer} />}
           <label className="a-label" htmlFor="orders-q">
             Search
           </label>
@@ -60,7 +72,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
       </search>
       <nav className="pa-filters" aria-label="Show">
         {FILTERS.map(([value, label]) => (
-          <Link key={value} href={link({ ...(q && { q }), ...(value && { filter: value }) })} prefetch={false} aria-current={value === filter ? "page" : undefined}>
+          <Link key={value} href={link({ ...(customer && { customer }), ...(q && { q }), ...(value && { filter: value }) })} prefetch={false} aria-current={value === filter ? "page" : undefined}>
             {label}
           </Link>
         ))}

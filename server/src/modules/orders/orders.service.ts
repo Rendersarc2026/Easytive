@@ -71,11 +71,12 @@ function search(q: string): Prisma.OrderWhereInput {
 }
 
 /** Newest first. `before` is the number of the last order already shown. */
-export async function listOrders(db: Db, { q, filter, before }: { q?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
+export async function listOrders(db: Db, { q, customer, filter, before }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
   const where: Prisma.OrderWhereInput = {
     isActive: true,
     ...(filter === "refund" ? { payments: owed } : filter && { status: filter }),
     ...(before && { number: { lt: before } }),
+    ...(customer && { email: customer }),
     ...(q && { AND: search(q) }),
   };
   const [rows, refundsDue, toPack] = await Promise.all([
