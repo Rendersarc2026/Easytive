@@ -44,7 +44,8 @@ export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome>
         // Paid after the hold ran out. The order can still stand if everything it was promised is there.
         if (order.status !== "expired" || Date.now() - order.createdAt.getTime() > LATEST_MS) return refund("Paid long after the order had closed");
         // Bought again since, or about to be: sending both would be the same goods twice.
-        const newer = await tx.order.findFirst({ where: { number: { gt: order.number }, status: { in: ["pending", "confirmed"] }, OR: [{ cartId: order.cartId }, { email: order.email }] }, select: { number: true } });
+        // Never matched by email, which a guest can type as they like.
+        const newer = await tx.order.findFirst({ where: { number: { gt: order.number }, status: { in: ["pending", "confirmed"] }, OR: [{ cartId: order.cartId }, ...(order.customerId ? [{ customerId: order.customerId }] : [])] }, select: { number: true } });
         if (newer) return refund(`Paid after order ${orderCode(newer.number)} had taken its place`);
         await lockPacks(tx, order.items.map((i) => i.variantId));
         const redemption = await tx.couponRedemption.findUnique({ where: { orderId: order.id }, include: { coupon: true } });

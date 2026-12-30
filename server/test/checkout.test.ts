@@ -327,6 +327,23 @@ describe("when the time runs out", () => {
     }
   });
 
+  test("a stranger's order with the same email address doesn't stop a late payment", async () => {
+    const o = await waiting();
+    await timeOut(o.id);
+    await waiting({ email: o.email });
+    await webhook("payment.captured", bank.pay(o.payment.orderId)).expect(200);
+    expect(await row(o.id)).toMatchObject({ status: "confirmed", paymentStatus: "paid" });
+  });
+
+  test("signing in and ordering again still counts as replacing the guest's order", async () => {
+    const [{ email }, o] = [await signUp(), await waiting({ stock: 5 })];
+    await timeOut(o.id);
+    await o.browser.post("/auth/sign-in", { email, password: "a good long password" }).expect(200);
+    expect((await order(o.browser)).status).toBe(201);
+    await webhook("payment.captured", bank.pay(o.payment.orderId)).expect(200);
+    expect(await row(o.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due" });
+  });
+
   test("a confirmation cut off by a restart is sent again, but not while it is still going out", async () => {
     const o = await waiting();
     const began = (minutesAgo: number) => db.order.update({ where: { id: o.id }, data: { status: "confirmed", confirmedAt: new Date(), emailingAt: new Date(Date.now() - minutesAgo * MINUTE) } });

@@ -138,6 +138,8 @@ export async function mergeGuestCart(db: Db, bagToken: string, customerId: strin
     if (!(await tx.order.findFirst({ where: { cartId, status: "pending" }, select: { id: true } }))) {
       await tx.order.updateMany({ where: { cartId: guest.id, status: "pending" }, data: { cartId } });
     }
+    // Closed ones too: if one is paid late, it has to be seen that this bag was ordered again.
+    await tx.order.updateMany({ where: { cartId: guest.id, status: "expired" }, data: { cartId } });
     await tx.cart.update({ where: { id: guest.id }, data: { isActive: false } });
   });
 }
