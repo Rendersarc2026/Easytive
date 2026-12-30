@@ -2,13 +2,16 @@ import type { Db } from "../../db.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Customer } from "../../middleware/shopper.js";
+import { readSettings } from "../settings/settings.service.js";
 import { orderCode } from "./holds.js";
+import { whatCanBeAsked } from "./requests.js";
 
 const missing = () => new ApiError(404, "not_found", "Order not found.");
 const parts = {
   items: { orderBy: { position: "asc" } },
   redemption: { select: { coupon: { select: { code: true } } } },
   invoice: { select: { number: true, series: true } },
+  requests: { where: { isActive: true }, orderBy: { createdAt: "desc" } },
 } satisfies Prisma.OrderInclude;
 type Row = Prisma.OrderGetPayload<{ include: typeof parts }>;
 
@@ -26,6 +29,7 @@ function view(o: Row) {
     totals: { subtotalPaise: o.subtotalPaise, discountPaise: o.discountPaise, shippingPaise: o.shippingPaise, codFeePaise: o.codFeePaise, totalPaise: o.totalPaise },
     courier: o.courier,
     trackingNumber: o.trackingNumber,
+    requests: o.requests.map((r) => ({ kind: r.kind, status: r.status, reason: r.reason, answer: r.answer, createdAt: r.createdAt })),
     couponCode: o.redemption?.coupon.code ?? null,
     invoice: o.invoice && { number: o.invoice.number, isSample: o.invoice.series === "sample" },
   };
@@ -39,7 +43,11 @@ export async function findOrderId(db: Db, id: string, key: string | null, custom
   return order.id;
 }
 
-export const viewOrder = async (db: Db, id: string) => view(await db.order.findUniqueOrThrow({ where: { id }, include: parts }));
+/** For the customer's own page: also what they can still ask for. */
+export async function viewOrder(db: Db, id: string) {
+  const [order, settings] = await Promise.all([db.order.findUniqueOrThrow({ where: { id }, include: parts }), readSettings(db)]);
+  return { ...view(order), ask: whatCanBeAsked(order, settings) };
+}
 
 const MINE = 20;
 
@@ -56,9 +64,11 @@ export async function customerOrders(db: Db, customerId: string, before?: number
 
 // ---- Admin -------------------------------------------------------------------------
 
-export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "pending", "expired", "cancelled", "refund"] as const;
+export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "returned", "pending", "expired", "cancelled", "refund", "request"] as const;
 const PAGE = 50;
-const owed = { some: { status: "refund_due" } } satisfies Prisma.PaymentListRelationFilter;
+/** Money to send back: a payment through Razorpay, or cash after a return. */
+const owed = { OR: [{ payments: { some: { status: "refund_due" } } }, { paymentStatus: "refund_due" }] } satisfies Prisma.OrderWhereInput;
+const asking = { requests: { some: { status: "open", isActive: true } } } satisfies Prisma.OrderWhereInput;
 
 /** An order number, a phone number however it is written, or part of a name, email address or tracking number. */
 function search(q: string): Prisma.OrderWhereInput {
@@ -74,15 +84,16 @@ function search(q: string): Prisma.OrderWhereInput {
 export async function listOrders(db: Db, { q, customer, filter, before }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
   const where: Prisma.OrderWhereInput = {
     isActive: true,
-    ...(filter === "refund" ? { payments: owed } : filter && { status: filter }),
+    ...(filter === "refund" ? owed : filter === "request" ? asking : filter && { status: filter }),
     ...(before && { number: { lt: before } }),
     ...(customer && { email: customer }),
     ...(q && { AND: search(q) }),
   };
-  const [rows, refundsDue, toPack] = await Promise.all([
-    db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } } } }),
-    db.order.count({ where: { isActive: true, payments: owed } }),
+  const [rows, refundsDue, toPack, requestsOpen] = await Promise.all([
+    db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
+    db.order.count({ where: { isActive: true, ...owed } }),
     db.order.count({ where: { isActive: true, status: "confirmed" } }),
+    db.order.count({ where: { isActive: true, ...asking } }),
   ]);
   const shown = rows.slice(0, PAGE);
   return {
@@ -93,7 +104,8 @@ export async function listOrders(db: Db, { q, customer, filter, before }: { q?: 
       status: o.status,
       method: o.method,
       paymentStatus: o.paymentStatus,
-      refundDue: o.payments.length > 0,
+      refundDue: o.payments.length > 0 || o.paymentStatus === "refund_due",
+      requested: o.requests[0]?.kind ?? null,
       fullName: o.fullName,
       city: o.city,
       count: o.items.reduce((sum, i) => sum + i.quantity, 0),
@@ -101,6 +113,7 @@ export async function listOrders(db: Db, { q, customer, filter, before }: { q?: 
     })),
     refundsDue,
     toPack,
+    requestsOpen,
     next: rows.length > PAGE ? shown.at(-1)!.number : null,
   };
 }

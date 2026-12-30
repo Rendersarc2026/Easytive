@@ -2,12 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { createCoupon, StoreApiError, updateCoupon } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { readCouponForm } from "@/lib/coupon-form";
 import type { FormState } from "../stay-form";
 
 export async function saveCoupon(_state: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  await requireOwner();
   const read = readCouponForm(fd);
   if ("problem" in read) return read;
   const id = String(fd.get("id") ?? "");

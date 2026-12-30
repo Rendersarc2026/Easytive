@@ -280,7 +280,7 @@ model Order {
   fingerprint    String
   /// Made by the page for one press of the button, so asking again after a lost answer finds this order.
   requestId      String?           @map("request_id")
-  /// pending, confirmed, packed, shipped, delivered, expired or cancelled.
+  /// pending, confirmed, packed, shipped, delivered, returned, expired or cancelled.
   status         String            @default("pending")
   method         String
   /// unpaid, paid, refund_due or refunded.
@@ -304,6 +304,8 @@ model Order {
   codFeePaise    Int               @map("cod_fee_paise")
   totalPaise     Int               @map("total_paise")
   confirmedAt    DateTime?         @map("confirmed_at") @db.Timestamptz(6)
+  /// The time to ask for a return runs from here.
+  deliveredAt    DateTime?         @map("delivered_at") @db.Timestamptz(6)
   /// When sending the confirmation began. Old, with no emailedAt: it was cut off, and is tried again.
   emailingAt     DateTime?         @map("emailing_at") @db.Timestamptz(6)
   /// When the confirmation email went. Null on a confirmed order means it is still owed.
@@ -318,6 +320,7 @@ model Order {
   payments       Payment[]
   redemption     CouponRedemption?
   invoice        Invoice?
+  requests       OrderRequest[]
 
   @@index([customerId])
   @@index([cartId])
@@ -351,6 +354,29 @@ model OrderItem {
 }
 
 /// The order's history. Rows are never edited.
+/// What a customer asked of us after ordering.
+model OrderRequest {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  orderId    String    @map("order_id") @db.Uuid
+  /// cancel or return. Each can be asked once.
+  kind       String
+  reason     String
+  /// open, accepted or declined.
+  status     String    @default("open")
+  /// Shown to the customer.
+  answer     String    @default("")
+  actorId    String?   @map("actor_id") @db.Uuid
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz(6)
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order      Order     @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, kind])
+  @@map("order_request")
+  @@schema("shop")
+}
+
 model OrderEvent {
   id        String   @id @default(uuid(7)) @db.Uuid
   orderId   String   @map("order_id") @db.Uuid

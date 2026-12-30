@@ -55,7 +55,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - `src/components/` — Shared UI (`Header.tsx`, `Logo.tsx`, `Emphasis.tsx`, `InfiniteMore.tsx`, `PageLoader.tsx`, `WhatsAppButton.tsx`, `sections/*`).
 - `src/data/` — `site.ts` (default copy, nav, WhatsApp config, hero media paths), `store.ts` (`getSiteData` merging `easytive.site_content` overrides), `blog.ts` (keyset-paginated journal queries + admin mutations).
 - `src/lib/` — `db.ts`, `auth.ts`, `session.ts`, `password.ts`, `rate-limit.ts`, `login-guard.ts`, `media.ts`, `media-path.ts`, `site.ts`.
-- `db/migrations/` — Sequential SQL migrations (`0001`–`0011`) for the private `easytive` schema.
+- `db/migrations/` — Sequential SQL migrations (`0013` is on `main` only) for the private `easytive` schema.
 - `server/` — Store API: Express 5, Zod, Prisma 7 (see "Store API" below). Plan and history: `docs/ecommerce-development-plan.md`, `docs/ecommerce-changelog.md`.
 - `scripts/` — Operational CLI scripts (`migrate.mjs`, `admin-user.mjs`, `unblock.mjs`, `upload-media.mjs`).
 
@@ -69,6 +69,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 ### 2. Admin Authentication & ESLint Rule
 - `src/app/admin/(panel)/layout.tsx` intentionally stays static so segment `loading.tsx` boundaries render immediately.
 - **Every `src/app/admin/(panel)/**/page.tsx` must begin with `await requireUser()`** as its first statement. This is enforced at lint time by `admin-guard/page-checks-session` in `eslint.config.mjs`.
+- Use `requireOwner()` instead wherever staff accounts have no business: everything but orders and one's own profile.
 - Every admin Server Action (`src/app/admin/(panel)/actions.ts`, `src/data/blog.ts` writes) must also call `await requireUser()` (or `getCurrentUser()` where pre-password-change is handled, as in `auth-actions.ts`).
 - Never skip `src/lib/auth.ts` checks by relying on `src/proxy.ts`; the proxy only validates cookie shape.
 - Report auth/form outcomes via fixed query codes (`?error=…`, `?done=1`) mapped in `src/app/admin/messages.ts` or `src/app/admin/(panel)/fields.tsx`—never reflect user input into URLs or UI text.
@@ -100,6 +101,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Shopper routes go on the `shop` router in `server/src/app.ts` (refuses requests from other websites, reads the cookies). Use `customerOf(res)` where an account is needed. Emails land in `server/.outbox/`.
 - Money is whole paise. Totals come from `quote` / `placeOrder` in `server/src/modules/checkout`; the browser's figure is only compared, never charged.
 - Only `settle()` (`server/src/modules/orders/settle.ts`) may mark an online order paid, and only with a payment fetched from Razorpay or in a signed webhook. Change stock, status and coupons through `holds.ts`; lock in the order cart, order, packs, coupon.
+- API routes under `/admin` are for owners unless `staffLimits` (`src/middleware/admin-session.ts`) names them.
 - Staff move orders through `takeStep` and return money through `sendRefunds` (`server/src/modules/orders/steps.ts`). For "a live order" use `STANDING` (`holds.ts`), never `status === "confirmed"`, which now means "not packed yet".
 - Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
 - An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.

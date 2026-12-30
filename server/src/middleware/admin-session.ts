@@ -16,8 +16,8 @@ const TOKEN = /^Bearer ([A-Za-z0-9_-]{43})$/;
 export const requireAdmin = (db: Db): RequestHandler => async (req, res, next) => {
   const token = TOKEN.exec(req.get("authorization") ?? "")?.[1];
   const [user] = token
-    ? await db.$queryRaw<{ id: string; must_change_password: boolean }[]>`
-        select u.id::text, u.must_change_password
+    ? await db.$queryRaw<{ id: string; must_change_password: boolean; access: string }[]>`
+        select u.id::text, u.must_change_password, u.access
         from easytive.admin_sessions s
         join easytive.admin_users u on u.id = s.user_id
         where s.token_hash = ${createHash("sha256").update(token).digest()}
@@ -29,8 +29,24 @@ export const requireAdmin = (db: Db): RequestHandler => async (req, res, next) =
   if (!user) throw new ApiError(401, "not_signed_in", "Please sign in again.");
   if (user.must_change_password) throw new ApiError(403, "password_change_needed", "Set a new password first.");
   res.locals.adminId = user.id;
+  res.locals.adminAccess = user.access;
   next();
 };
 
 /** The signed-in admin's id, on routes behind requireAdmin. */
 export const adminId = (res: Response): string => res.locals.adminId as string;
+
+const STAFF_STEPS = ["pack", "ship", "deliver", "cash", "undo"];
+
+/**
+ * What an account with "staff" access may do: see orders, and move them along.
+ * Everything not named here is for owners, including any route added later.
+ */
+export const staffLimits: RequestHandler = (req, res, next) => {
+  if (res.locals.adminAccess === "owner") return next();
+  const reading = req.method === "GET" && /^\/orders(\/[0-9a-f-]{36}(\/invoice\.pdf)?)?$/.test(req.path);
+  const { action } = (req.body ?? {}) as { action?: unknown };
+  const moving = req.method === "POST" && /^\/orders\/[0-9a-f-]{36}\/step$/.test(req.path) && STAFF_STEPS.includes(action as string);
+  if (!reading && !moving) throw new ApiError(403, "owner_only", "Only an owner can do this.");
+  next();
+};

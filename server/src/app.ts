@@ -4,7 +4,7 @@ import type { Logger } from "pino";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db.js";
 import { requestLogger } from "./logger.js";
-import { requireAdmin } from "./middleware/admin-session.js";
+import { requireAdmin, staffLimits } from "./middleware/admin-session.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { rateLimiter } from "./middleware/rate-limit.js";
 import { sameSiteOnly } from "./middleware/same-site.js";
@@ -59,7 +59,7 @@ export function createApp(env: Env, services: StoreServices): Express {
 
   app.use("/api/v1/health", healthRoutes(db));
   app.use("/api/v1/products", productRoutes(db));
-  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db), customerRoutes(db), reportRoutes(db));
+  app.use("/api/v1/admin", requireAdmin(db), staffLimits, adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db), customerRoutes(db), reportRoutes(db));
 
   // Everything below acts for whoever the shop's cookies say is visiting.
   const cookies = shopCookies(env.NODE_ENV === "production");

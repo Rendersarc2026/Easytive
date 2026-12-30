@@ -34,7 +34,7 @@ export async function takeStock(tx: Tx, lines: Line[], orderNumber: number): Pro
   return true;
 }
 
-async function move(tx: Tx, variantId: string, delta: number, reason: "ordered" | "released", orderNumber: number) {
+async function move(tx: Tx, variantId: string, delta: number, reason: "ordered" | "released" | "returned", orderNumber: number) {
   const { stock } = await tx.productVariant.update({ where: { id: variantId }, data: { stock: { increment: delta } }, select: { stock: true } });
   await tx.stockMovement.create({ data: { variantId, delta, stockAfter: stock, reason, note: `Order ${orderCode(orderNumber)}` } });
 }
@@ -48,6 +48,12 @@ export async function release(tx: Tx, order: LockedOrder, why: string, { as, act
   await tx.couponRedemption.updateMany({ where: { orderId: order.id }, data: { isActive: false } });
   await tx.order.update({ where: { id: order.id }, data: { status: as, holdsStock: false, holdExpiresAt: null } });
   await note(tx, order.id, as, why, actorId);
+}
+
+/** Goods that came back after delivery and can be sold again. */
+export async function restock(tx: Tx, order: LockedOrder): Promise<void> {
+  await lockPacks(tx, order.items.map((i) => i.variantId));
+  for (const i of order.items) await move(tx, i.variantId, i.quantity, "returned", order.number);
 }
 
 /** Its stock is taken and its payment (if online) is in: the order stands. */

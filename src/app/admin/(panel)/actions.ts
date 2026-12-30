@@ -14,7 +14,7 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPost, deletePost, hasCover, textToBody, updatePost } from "@/data/blog";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { pingIndexNow } from "@/lib/indexnow";
 import { uploadImage, UploadError } from "@/lib/media";
 import { hit, limitKey } from "@/lib/rate-limit";
@@ -80,7 +80,7 @@ const sentFile = (fd: FormData) => {
 
 /** New post, from the "New post" form. Nothing is stored until it's complete. */
 export async function createArticle(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireOwner();
   const input = readPost(fd);
   // Checked before the upload, so a rejected post leaves nothing in the bucket.
   if (!complete(input) || !sentFile(fd)) redirect(`${PAGE}?error=post-missing`);
@@ -93,7 +93,7 @@ export async function createArticle(fd: FormData) {
 }
 
 export async function saveArticle(fd: FormData) {
-  const user = await requireUser();
+  const user = await requireOwner();
   const id = postId(fd);
   if (!id) return;
   const input = readPost(fd);
@@ -107,7 +107,7 @@ export async function saveArticle(fd: FormData) {
 }
 
 export async function deleteArticle(fd: FormData) {
-  await requireUser();
+  await requireOwner();
   const id = postId(fd);
   if (!id) return;
   const slug = await deletePost(id);

@@ -270,6 +270,91 @@ describe("moving an order along", () => {
   });
 });
 
+describe("asking to cancel or return", () => {
+  const DAY = 86_400_000;
+  const delivered = async (sale: Parameters<typeof waiting>[0] = {}) => {
+    const o = await waiting({ stock: 5, ...sale });
+    const payment = bank.pay(o.payment.orderId);
+    await webhook("payment.captured", payment).expect(200);
+    const staff = admin((await adminSession()).token);
+    const step = (body: object) => staff.post(`/orders/${o.id}/step`, body);
+    const mine = async () => (await o.browser.get(`/orders/${o.id}`, undefined, { "X-Order-Key": o.key }).expect(200)).body.order;
+    const ask = (kind: string, reason = "Not for me") => o.browser.post(`/orders/${o.id}/requests`, { kind, reason }, { "X-Order-Key": o.key });
+    const deliver = async () => {
+      await step({ action: "pack", from: "confirmed" }).expect(200);
+      await step({ action: "ship", from: "packed", courier: "Delhivery" }).expect(200);
+      await step({ action: "deliver", from: "shipped" }).expect(200);
+    };
+    return { ...o, paymentId: payment.id, staff, step, mine, ask, deliver };
+  };
+
+  test("a cancel request is asked once, seen by staff, and closed by cancelling", async () => {
+    const o = await delivered();
+    expect((await o.mine()).ask).toMatchObject({ cancel: true, returnUntil: null });
+    await o.ask("return").expect(409);
+    const both = await Promise.all([o.ask("cancel", "Ordered twice"), o.ask("cancel", "Ordered twice")]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await o.mine()).toMatchObject({ ask: { cancel: false }, requests: [{ kind: "cancel", status: "open", reason: "Ordered twice" }] });
+    const { orders, requestsOpen } = (await o.staff.get("/orders?filter=request").expect(200)).body;
+    expect(orders.find((x: { id: string }) => x.id === o.id)).toMatchObject({ requested: "cancel" });
+    expect(requestsOpen).toBeGreaterThan(0);
+    await o.step({ action: "cancel", from: "confirmed", reason: "Asked by the customer" }).expect(200);
+    expect(await o.mine()).toMatchObject({ status: "cancelled", requests: [{ status: "accepted" }] });
+  });
+
+  test("shipping answers an open cancel request; staff can also say no, with a reason", async () => {
+    const o = await delivered();
+    await o.ask("cancel").expect(201);
+    await o.staff.post(`/orders/${o.id}/request`, { accept: false, answer: " " }).expect(400);
+    await o.staff.post(`/orders/${o.id}/request`, { accept: true, answer: "Yes" }).expect(409);
+    await o.staff.post(`/orders/${o.id}/request`, { accept: false, answer: "Already packed for the van" }).expect(200);
+    expect((await o.mine()).requests[0]).toMatchObject({ status: "declined", answer: "Already packed for the van" });
+    await o.ask("cancel").expect(409);
+
+    const late = await delivered();
+    await late.ask("cancel").expect(201);
+    await late.deliver();
+    expect((await late.mine()).requests[0]).toMatchObject({ status: "declined" });
+  });
+
+  test("a return: asked in time, accepted, received back, refunded once", async () => {
+    const o = await delivered();
+    await o.deliver();
+    const { ask } = await o.mine();
+    expect(ask.cancel).toBe(false);
+    expect(Math.round((Date.parse(ask.returnUntil) - Date.now()) / DAY)).toBe(7);
+    await o.ask("return", "It didn't suit me").expect(201);
+    await o.staff.post(`/orders/${o.id}/request`, { accept: true, answer: "Send it to our Kochi address." }).expect(200);
+    expect(await o.mine()).toMatchObject({ status: "delivered", requests: [{ status: "accepted", answer: "Send it to our Kochi address." }] });
+    await o.step({ action: "return", from: "delivered", reason: "Did not suit" }).expect(400);
+    const twice = await Promise.all([1, 2].map(() => o.step({ action: "return", from: "delivered", reason: "Did not suit", restock: true })));
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await row(o.id)).toMatchObject({ status: "returned", paymentStatus: "refunded" });
+    expect(bank.refunded.has(o.paymentId)).toBe(true);
+    expect(await o.pack.stock()).toBe(5);
+    expect(await db.stockMovement.count({ where: { variantId: o.pack.variantId, reason: "returned" } })).toBe(1);
+    await o.step({ action: "undo", from: "returned" }).expect(409);
+  });
+
+  test("an opened pack goes back without returning to stock", async () => {
+    const o = await delivered();
+    await o.deliver();
+    await o.step({ action: "return", from: "delivered", reason: "Leaking lid", restock: false }).expect(200);
+    expect(await o.pack.stock()).toBe(4);
+    expect(await row(o.id)).toMatchObject({ status: "returned", paymentStatus: "refunded" });
+  });
+
+  test("not after the last day, and not by a stranger", async () => {
+    const o = await delivered();
+    await o.deliver();
+    await db.order.update({ where: { id: o.id }, data: { deliveredAt: new Date(Date.now() - 7 * DAY - 1000) } });
+    expect((await o.mine()).ask.returnUntil).toBeNull();
+    expect((await o.ask("return").expect(409)).body.error.code).toBe("not_possible");
+    await shopper().post(`/orders/${o.id}/requests`, { kind: "return", reason: "x" }).expect(404);
+    await o.browser.post(`/admin/orders/${o.id}/request`, { accept: true, answer: "x" }).expect(401);
+  });
+});
+
 describe("a customer's orders", () => {
   test("newest first, without ones that came to nothing, and nobody else's", async () => {
     const [pack, { browser }] = [await onSale({ stock: 9 }), await signUp()];

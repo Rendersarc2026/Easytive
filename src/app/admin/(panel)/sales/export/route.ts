@@ -1,10 +1,10 @@
 import { getSalesFile } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 
 // The accountant's file, fetched from the store API with the admin's session.
 export async function GET(req: Request) {
-  await requireUser();
+  await requireOwner();
   const asked = new URL(req.url).searchParams;
   const file = SHOP_ENABLED ? await getSalesFile({ from: asked.get("from") ?? "", to: asked.get("to") ?? "" }) : null;
   if (!file) return new Response("Not found", { status: 404 });

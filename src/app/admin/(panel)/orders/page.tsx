@@ -15,9 +15,11 @@ const FILTERS = [
   ["packed", "Packed"],
   ["shipped", "Shipped"],
   ["delivered", "Delivered"],
+  ["returned", "Returned"],
   ["pending", "Waiting for payment"],
   ["expired", "Not completed"],
   ["cancelled", "Cancelled"],
+  ["request", "Asked to cancel or return"],
   ["refund", "To refund"],
 ];
 
@@ -30,7 +32,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const q = String(asked.q ?? "").trim().slice(0, 100);
   const customer = String(asked.customer ?? "").trim().slice(0, 254);
   const kept = { ...(customer && { customer }), ...(q && { q }), ...(filter && { filter }) };
-  const { orders, refundsDue, next } = await listOrders({ ...kept, ...(before && { before }) });
+  const { orders, refundsDue, requestsOpen, next } = await listOrders({ ...kept, ...(before && { before }) });
   const link = (query: Record<string, string>) => `/admin/orders${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   return (
     <>
@@ -54,6 +56,16 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </strong>{" "}
           <Link href="/admin/orders?filter=refund" prefetch={false}>
             See {refundsDue === 1 ? "it" : "them"}
+          </Link>
+        </div>
+      )}
+      {requestsOpen > 0 && filter !== "request" && (
+        <div className="pa-alert">
+          <strong>
+            {requestsOpen} {requestsOpen === 1 ? "customer has" : "customers have"} asked to cancel or return.
+          </strong>{" "}
+          <Link href="/admin/orders?filter=request" prefetch={false}>
+            See {requestsOpen === 1 ? "it" : "them"}
           </Link>
         </div>
       )}
@@ -110,7 +122,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   </td>
                   <td>{o.count}</td>
                   <td className="pa-num">{formatPaise(o.totalPaise)}</td>
-                  <td>{STATUSES[o.status]}</td>
+                  <td>
+                    {STATUSES[o.status]}
+                    {o.requested && <small>{o.requested === "cancel" ? "Asked to cancel" : "Asked to return"}</small>}
+                  </td>
                   <td>
                     <span className={o.refundDue ? "pa-count out" : undefined}>{paymentLabel(o)}</span>
                   </td>

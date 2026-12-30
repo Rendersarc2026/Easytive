@@ -1,12 +1,12 @@
 "use server";
 
 import { saveSettings, StoreApiError } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { readSettingsForm, settingsProblems } from "@/lib/settings-form";
 import type { FormState } from "../stay-form";
 
 export async function saveShopSettings(_state: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  await requireOwner();
   const read = readSettingsForm(fd);
   if ("problem" in read) return read;
   try {

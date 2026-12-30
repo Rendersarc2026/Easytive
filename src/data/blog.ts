@@ -12,7 +12,7 @@
 // without a signed-in account.
 
 import { cacheLife, cacheTag } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export type BlogPost = {
@@ -272,7 +272,7 @@ async function freeSlug(title: string, id: number): Promise<string> {
 
 /** Adds a complete post and returns its slug. */
 export async function createPost(input: PostInput & { coverKey: string }): Promise<string> {
-  const user = await requireUser();
+  const user = await requireOwner();
   const slug = await freeSlug(input.title, 0);
   const [row] = await db()<{ slug: string }[]>`
     insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on, body, review_note, cover_key, cover_alt, updated_by)
@@ -287,7 +287,7 @@ export async function createPost(input: PostInput & { coverKey: string }): Promi
  * the title changed), or null if the post is gone (deleted meanwhile).
  */
 export async function updatePost(id: number, input: PostInput): Promise<{ slug: string; oldSlug: string } | null> {
-  const user = await requireUser();
+  const user = await requireOwner();
   const slug = input.title ? await freeSlug(input.title, id) : null;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(input.publishedOn) ? input.publishedOn : null;
   const [row] = await db()<{ slug: string; oldSlug: string }[]>`
@@ -326,7 +326,7 @@ export async function hasCover(id: number): Promise<boolean> {
  * and its cover stay. Returns the slug it had, or null if it was already gone.
  */
 export async function deletePost(id: number): Promise<string | null> {
-  const user = await requireUser();
+  const user = await requireOwner();
   const [row] = await db()<{ slug: string }[]>`
     update easytive.blog_posts
     set is_active = false, updated_at = now(), updated_by = ${user.id}

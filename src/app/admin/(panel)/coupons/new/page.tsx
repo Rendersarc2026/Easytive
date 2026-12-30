@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { CouponForm } from "../coupon-form";
 
 export const metadata: Metadata = { title: "Add coupon" };
 
 export default async function NewCouponPage() {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   return (
     <>

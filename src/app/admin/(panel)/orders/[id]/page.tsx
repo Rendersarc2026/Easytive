@@ -14,13 +14,14 @@ export const metadata: Metadata = { title: "Order" };
 const PAYMENTS: Record<string, string> = { created: "Not paid", captured: "Received", refund_due: "To refund", refunded: "Refunded" };
 
 export default async function OrderAdminPage({ params }: PageProps<"/admin/orders/[id]">) {
-  await requireUser();
+  const user = await requireUser();
+  const isOwner = user.access === "owner";
   if (!SHOP_ENABLED) notFound();
   const order = await getOrder((await params).id);
   if (!order) notFound();
   const { address: a, totals: t } = order;
   const refunds = order.payments.filter((p) => p.status === "refund_due");
-  const state = { ...order, refundDue: refunds.length > 0 };
+  const state = { ...order, refundDue: refunds.length > 0 || order.paymentStatus === "refund_due" };
   const totals = [
     ["Subtotal", t.subtotalPaise],
     ...(t.discountPaise ? [[`Discount${order.couponCode ? ` (${order.couponCode})` : ""}`, -t.discountPaise]] : []),
@@ -51,11 +52,11 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
           <p>
             <strong>This customer is owed a refund.</strong> The history below says why.
           </p>
-          <RefundForm id={order.id} paise={refunds.reduce((sum, p) => sum + p.amountPaise, 0)} />
+          {isOwner && <RefundForm id={order.id} paise={refunds.reduce((sum, p) => sum + p.amountPaise, 0)} />}
         </div>
       )}
       <div className="a-cards">
-        {order.status !== "pending" && order.status !== "expired" && <Steps order={order} />}
+        {order.status !== "pending" && order.status !== "expired" && <Steps order={order} isOwner={isOwner} />}
         <div className="a-card">
           <h2>Items</h2>
           <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Items">

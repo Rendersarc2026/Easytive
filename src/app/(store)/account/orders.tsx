@@ -39,9 +39,10 @@ export function useOrders(): Orders {
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 function statusOf({ status, paymentStatus }: Order): string {
+  if (status === "returned") return paymentStatus === "refund_due" ? "Returned, refund on its way" : "Returned";
   if (paymentStatus === "refund_due") return "Refund on its way";
   if (paymentStatus === "refunded") return status === "cancelled" ? "Cancelled and refunded" : "Refunded";
-  return { pending: "Waiting for payment", confirmed: "Confirmed", packed: "Packed", shipped: "On its way", delivered: "Delivered", expired: "Not completed", cancelled: "Cancelled" }[status];
+  return { pending: "Waiting for payment", confirmed: "Confirmed", packed: "Packed", shipped: "On its way", delivered: "Delivered", returned: "Returned", expired: "Not completed", cancelled: "Cancelled" }[status];
 }
 
 export function OrderList({ page, problem, load }: Orders) {

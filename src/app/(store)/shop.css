@@ -244,6 +244,11 @@
 .sum-lines li { display: flex; justify-content: space-between; gap: 20px; padding-block: 12px; border-bottom: 1px solid var(--hair); }
 .sum-lines li > :last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sum-lines small { display: block; color: var(--muted); }
+.order-asked { margin-top: 24px; padding: 16px; border-radius: 6px; background: var(--cloudy); line-height: 1.55; overflow-wrap: anywhere; }
+.order-asked p + p { margin-top: 10px; }
+.order-ask { margin-top: 20px; }
+.order-ask summary { width: fit-content; padding-block: 10px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.order-ask p { margin-block: 4px 16px; color: var(--muted); max-width: 48ch; }
 .bag-sum > .text-btn { justify-self: start; }
 .bag dl.sum-totals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding-top: 14px; border-top: 0; font-size: 1rem; }
 .sum-totals div { display: flex; justify-content: space-between; gap: 20px; }

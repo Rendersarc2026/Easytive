@@ -33,7 +33,7 @@ export function SettingsForm({ settings: { delivery, cod, returns, seller } }: {
         </div>
         <div className="a-card">
           <h2>Returns</h2>
-          <p className="a-cardhint">Kept for the returns page, which comes later. Nothing shows these yet.</p>
+          <p className="a-cardhint">Customers see these when they ask to return a delivered order. 0 days turns returns off.</p>
           <TextField name="returnDays" label="Days to ask for a return" value={returns.days} required max={2} numeric />
           <label className="a-check">
             <input type="checkbox" name="openedAccepted" defaultChecked={returns.openedAccepted} /> Accept opened packs

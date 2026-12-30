@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getPostCounts, lastBlogEdit } from "@/data/blog";
 import { listOrders, listProducts, stockAlerts } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 
 // Dashboard: the blog tile (what's in it, when it was last changed, a link to
@@ -10,7 +10,7 @@ import { SHOP_ENABLED } from "@/lib/shop";
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 
 export default async function DashboardPage() {
-  const user = await requireUser();
+  const user = await requireOwner();
   const [counts, blogEdit] = await Promise.all([getPostCounts(), lastBlogEdit()]);
   const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({})]) : [[], null];
   const alerts = stockAlerts(products);
@@ -29,7 +29,7 @@ export default async function DashboardPage() {
             href: "/admin/orders",
             title: "Orders",
             stat: `${orders.toPack} to pack`,
-            line: orders.refundsDue ? `${orders.refundsDue} to refund` : "No refunds waiting",
+            line: [orders.requestsOpen && `${orders.requestsOpen} asked to cancel or return`, orders.refundsDue && `${orders.refundsDue} to refund`].filter(Boolean).join(", ") || "Nothing else waiting",
           },
           {
             href: "/admin/products",

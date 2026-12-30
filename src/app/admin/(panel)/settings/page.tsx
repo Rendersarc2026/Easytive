@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSettings } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "Shop settings" };
 
 export default async function SettingsPage() {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   return (
     <>

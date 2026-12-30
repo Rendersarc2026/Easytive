@@ -7,7 +7,7 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { addProductImage, changeStock, createProduct, deleteProduct, deleteProductImage, StoreApiError, updateProduct } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { uploadImage, UploadError } from "@/lib/media";
 import { readProductForm, readStockForm } from "@/lib/product-form";
 import { hit, limitKey } from "@/lib/rate-limit";
@@ -28,7 +28,7 @@ function explain(err: unknown): FormState {
 }
 
 export async function saveProduct(_state: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  await requireOwner();
   const read = readProductForm(fd);
   if ("problem" in read) return read;
   const id = uuid(fd, "id");
@@ -45,7 +45,7 @@ export async function saveProduct(_state: FormState, fd: FormData): Promise<Form
 }
 
 export async function removeProduct(fd: FormData) {
-  await requireUser();
+  await requireOwner();
   const id = uuid(fd, "id");
   if (id) await deleteProduct(id);
   updateTag("catalogue");
@@ -53,7 +53,7 @@ export async function removeProduct(fd: FormData) {
 }
 
 export async function saveStock(_state: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  await requireOwner();
   const id = uuid(fd, "variantId");
   const change = readStockForm(fd);
   if (!id || !change) return { problem: "Type how many, as a whole number above zero." };
@@ -68,7 +68,7 @@ export async function saveStock(_state: FormState, fd: FormData): Promise<FormSt
 }
 
 export async function addPhoto(_state: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireOwner();
   const id = uuid(fd, "id");
   const file = fd.get("upload");
   if (!id || !(file instanceof File) || file.size === 0) return { problem: "Choose a photo first." };
@@ -84,7 +84,7 @@ export async function addPhoto(_state: FormState, fd: FormData): Promise<FormSta
 }
 
 export async function removePhoto(fd: FormData) {
-  await requireUser();
+  await requireOwner();
   const id = uuid(fd, "imageId");
   if (id) await deleteProductImage(id);
   updateTag("catalogue");

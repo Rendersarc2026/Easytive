@@ -77,12 +77,60 @@ describe("settings", () => {
     expect(await pack.stock()).toBe(20);
   });
 
+  test("cash paid on delivery is due back after a return, until marked as paid back", async () => {
+    const step = async (id: string, body: object) => (await api.post(`/orders/${id}/step`, body).expect(200)).body.order;
+    const { id } = (await buyWithCash()).res.body.order;
+    await step(id, { action: "pack", from: "confirmed" });
+    await step(id, { action: "ship", from: "packed", courier: "Own delivery" });
+    await step(id, { action: "deliver", from: "shipped", cashReceived: true });
+    expect(await step(id, { action: "return", from: "delivered", reason: "Damaged", restock: false })).toMatchObject({ status: "returned", paymentStatus: "refund_due" });
+    const due = async () => (await api.get("/orders?filter=refund")).body.orders.some((o: { id: string; refundDue: boolean }) => o.id === id && o.refundDue);
+    expect(await due()).toBe(true);
+    expect(await step(id, { action: "paid_back", from: "returned" })).toMatchObject({ paymentStatus: "refunded" });
+    expect(await due()).toBe(false);
+    await api.post(`/orders/${id}/step`, { action: "paid_back", from: "returned" }).expect(409);
+  });
+
   test("a PIN code on the list is not served", async () => {
     await api.put("/settings", { ...DEFAULTS, delivery: { ...DEFAULTS.delivery, blockedPincodes: ["695001"] }, cod: { enabled: true, feePaise: 0, maxOrderPaise: 100_000 } }).expect(200);
     const { browser, pack, res } = await buyWithCash({}, { pincode: "695001" });
     expect(res.body.error.code).toBe("not_served");
     expect(await pack.stock()).toBe(20);
     expect((await browser.post("/checkout/quote", { method: "razorpay", couponCode: "", pincode: "695001" })).body.pinProblem).toMatch(/don’t deliver/);
+  });
+});
+
+describe("staff access", () => {
+  test("staff move orders along and nothing else", async () => {
+    await api.put("/settings", { ...DEFAULTS, cod: { enabled: true, feePaise: 0, maxOrderPaise: 500_000 } }).expect(200);
+    const staff = admin((await adminSession({ access: "staff" })).token);
+    const { pack, res } = await buyWithCash();
+    const { id } = res.body.order;
+    const refused = async (sent: Promise<{ status: number; body: { error?: { code: string } } }>) => {
+      const answer = await sent;
+      expect([answer.status, answer.body.error?.code]).toEqual([403, "owner_only"]);
+    };
+    await staff.get("/orders").expect(200);
+    await staff.get(`/orders/${id}`).expect(200);
+    await staff.get(`/orders/${id}/invoice.pdf`).expect(200);
+    const step = (body: object) => staff.post(`/orders/${id}/step`, body);
+    await step({ action: "pack", from: "confirmed" }).expect(200);
+    await refused(step({ action: "cancel", from: "packed", reason: "x" }));
+    await step({ action: "undo", from: "packed" }).expect(200);
+    await step({ action: "pack", from: "confirmed" }).expect(200);
+    await step({ action: "ship", from: "packed", courier: "Van" }).expect(200);
+    await step({ action: "deliver", from: "shipped", cashReceived: false }).expect(200);
+    await step({ action: "cash", from: "delivered" }).expect(200);
+    await refused(step({ action: "return", from: "delivered", reason: "x", restock: true }));
+    await refused(step({ action: "paid_back", from: "returned" }));
+
+    await refused(staff.post(`/orders/${id}/refund`));
+    await refused(staff.post(`/orders/${id}/request`, { accept: false, answer: "x" }));
+    for (const path of ["/products", "/coupons", "/customers", "/settings", "/sales?from=2027-01-01&to=2027-01-02", "/sales.csv?from=2027-01-01&to=2027-01-02", "/orders/../products", "/Coupons/", "/anything-new"]) await refused(staff.get(path));
+    await refused(staff.post("/products", {}));
+    await refused(staff.put("/settings", DEFAULTS));
+    await refused(staff.post(`/variants/${pack.variantId}/stock`, { delta: 1, reason: "received", note: "" }));
+    await refused(staff.post("/coupons", {}));
   });
 });
 

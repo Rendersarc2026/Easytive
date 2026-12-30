@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { InfiniteMore } from "@/components/InfiniteMore";
 import { getAdminPage, getPostCounts, lastBlogEdit, PAGE_SIZE } from "@/data/blog";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { Notice } from "../fields";
 import { loadMoreAdminPostsAction } from "./load-more";
 import { PostFields, PostRow } from "./post-row";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Journal" };
 // scrolled (load-more.tsx). "New post" opens an empty form; the post is only
 // created when that form is submitted.
 export default async function BlogAdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireUser();
+  await requireOwner();
   const [page, counts, lastEdit, jar] = await Promise.all([getAdminPage(null), getPostCounts(), lastBlogEdit(), cookies()]);
   // Grid unless the person picked the list last time.
   const view = jar.get("blog-view")?.value === "list" ? "list" : "grid";

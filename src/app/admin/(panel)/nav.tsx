@@ -18,6 +18,7 @@ const contentLinks: NavLink[] = [
         { href: "/admin/customers", label: "Customers" },
         { href: "/admin/sales", label: "Sales" },
         { href: "/admin/coupons", label: "Coupons" },
+        { href: "/admin/staff", label: "Staff" },
         { href: "/admin/settings", label: "Shop settings" },
       ]
     : []),

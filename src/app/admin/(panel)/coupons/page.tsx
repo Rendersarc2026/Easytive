@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listCoupons, type Coupon } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { couponState } from "@/lib/coupon-form";
 import { SHOP_ENABLED } from "@/lib/shop";
@@ -24,7 +24,7 @@ function days({ startsAt, endsAt }: Coupon): string {
 }
 
 export default async function CouponsPage() {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   const coupons = await listCoupons();
   const now = new Date().getTime();

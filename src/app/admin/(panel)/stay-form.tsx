@@ -6,7 +6,7 @@ import { ConfirmButton, Spinner } from "@/app/admin/buttons";
 // Form pieces shared by the shop's admin screens.
 
 export type FormState = { problem?: string; saved?: string };
-export type Confirm = { title: string; message: string; keepLabel?: string };
+export type Confirm = { title: string; message: string; keepLabel?: string; /** Not for anything lost or sent for good. */ mild?: boolean };
 export type Action = (state: FormState, fd: FormData) => Promise<FormState>;
 
 /**
@@ -31,7 +31,7 @@ export function StayForm({ action, label, busy, clear = false, confirm, children
       {children}
       <div className="a-actions">
         {confirm && !pending ? (
-          <ConfirmButton className="a-btn small danger" title={confirm.title} message={confirm.message} keepLabel={confirm.keepLabel} confirmLabel={label} danger>
+          <ConfirmButton className={`a-btn small${confirm.mild ? "" : " danger"}`} title={confirm.title} message={confirm.message} keepLabel={confirm.keepLabel} confirmLabel={label} danger={!confirm.mild}>
             {label}
           </ConfirmButton>
         ) : (

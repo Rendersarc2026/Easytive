@@ -56,15 +56,15 @@ const provider: PaymentProvider = {
 export const services = storeServices({ env, db, logger: createLogger("silent"), email: async (message) => void outbox.push(message), provider });
 export const app = createApp(env, services);
 
-type SessionOptions = { mustChangePassword?: boolean; userActive?: boolean; sessionActive?: boolean; expired?: boolean; idleHours?: number };
+type SessionOptions = { mustChangePassword?: boolean; userActive?: boolean; sessionActive?: boolean; expired?: boolean; idleHours?: number; access?: "owner" | "staff" };
 
 /** A real admin account and session, made the way src/lib/auth.ts makes them. */
 export async function adminSession(o: SessionOptions = {}, database: Db = db): Promise<{ token: string; userId: string }> {
   const token = randomBytes(32).toString("base64url");
   const hash = createHash("sha256").update(token).digest();
   const [user] = await database.$queryRaw<{ id: string }[]>`
-    insert into easytive.admin_users (email, password_hash, must_change_password, is_active)
-    values (${`${randomUUID()}@test.local`}, 'x', ${o.mustChangePassword ?? false}, ${o.userActive ?? true}) returning id::text`;
+    insert into easytive.admin_users (email, password_hash, must_change_password, is_active, access)
+    values (${`${randomUUID()}@test.local`}, 'x', ${o.mustChangePassword ?? false}, ${o.userActive ?? true}, ${o.access ?? "owner"}) returning id::text`;
   await database.$executeRaw`
     insert into easytive.admin_sessions (token_hash, user_id, expires_at, last_seen_at, is_active)
     values (${hash}, ${user!.id}::uuid, now() + make_interval(hours => ${o.expired ? -1 : 24}),

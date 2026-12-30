@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/app/admin/buttons";
 import { getAdminProduct, listProducts, listStockChanges, type StockChange } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { removePhoto, removeProduct } from "../actions";
 import { PhotoForm, ProductForm, StockForm } from "../product-form";
@@ -12,7 +12,7 @@ import { PhotoForm, ProductForm, StockForm } from "../product-form";
 export const metadata: Metadata = { title: "Edit product" };
 
 export default async function ProductAdminPage({ params }: PageProps<"/admin/products/[id]">) {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   const [product, all] = await Promise.all([getAdminProduct((await params).id), listProducts()]);
   if (!product) notFound();

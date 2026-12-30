@@ -12,10 +12,12 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { clientIp } from "./rate-limit";
+import { SHOP_ENABLED } from "./shop";
 import { ADMIN_COOKIE, SESSION_IDLE_SECONDS, SESSION_MAX_SECONDS, looksLikeSessionToken } from "./session";
 
 /** The narrow view of an account that pages and actions get. Never the hash. */
-export type AdminUser = { id: string; email: string; mustChangePassword: boolean };
+export type Access = "owner" | "staff";
+export type AdminUser = { id: string; email: string; mustChangePassword: boolean; access: Access };
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
@@ -31,8 +33,8 @@ export const getCurrentUser = cache(async (): Promise<AdminUser | null> => {
   const sql = db();
   const tokenHash = sha256(token);
   const ip = await clientIp();
-  const [row] = await sql<{ id: string; email: string; must_change_password: boolean; stale: boolean }[]>`
-    select u.id, u.email, u.must_change_password,
+  const [row] = await sql<{ id: string; email: string; must_change_password: boolean; access: Access; stale: boolean }[]>`
+    select u.id, u.email, u.must_change_password, ${SHOP_ENABLED ? sql`u.access` : sql`'owner'`} as access,
            s.last_seen_at < now() - interval '5 minutes' as stale
     from easytive.admin_sessions s
     join easytive.admin_users u on u.id = s.user_id
@@ -50,7 +52,7 @@ export const getCurrentUser = cache(async (): Promise<AdminUser | null> => {
   if (row.stale) {
     await sql`update easytive.admin_sessions set last_seen_at = now() where token_hash = ${tokenHash}`;
   }
-  return { id: row.id, email: row.email, mustChangePassword: row.must_change_password };
+  return { id: row.id, email: row.email, mustChangePassword: row.must_change_password, access: row.access };
 });
 
 /**
@@ -62,6 +64,16 @@ export async function requireUser(): Promise<AdminUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/admin/login");
   if (user.mustChangePassword) redirect("/admin/set-password");
+  return user;
+}
+
+/**
+ * Gate for everything but orders and one's own profile. Staff are sent to the
+ * orders, which is all they can use. The store API checks the same again.
+ */
+export async function requireOwner(): Promise<AdminUser> {
+  const user = await requireUser();
+  if (user.access !== "owner") redirect("/admin/orders");
   return user;
 }
 

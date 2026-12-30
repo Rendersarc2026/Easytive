@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSales } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { presets, readPeriod } from "@/lib/sales-period";
 import { SHOP_ENABLED } from "@/lib/shop";
@@ -13,7 +13,7 @@ const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "U
 const show = (iso: string) => day.format(new Date(iso));
 
 export default async function SalesPage({ searchParams }: PageProps<"/admin/sales">) {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   const asked = await searchParams;
   const now = new Date().getTime();
@@ -28,7 +28,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
     ["Delivery charges", formatPaise(s.shippingPaise)],
     ...(s.cashFeePaise ? [["Cash on delivery fees", formatPaise(s.cashFeePaise)]] : []),
     ["Coupons gave away", formatPaise(s.discountPaise)],
-    ["Cancelled", `${s.cancelledOrders} ${s.cancelledOrders === 1 ? "order" : "orders"}, ${formatPaise(s.cancelledPaise)}`],
+    ["Cancelled or returned", `${s.cancelledOrders} ${s.cancelledOrders === 1 ? "order" : "orders"}, ${formatPaise(s.cancelledPaise)}`],
   ];
   return (
     <>
@@ -81,7 +81,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
               </div>
             ))}
           </dl>
-          <p className="a-cardhint">Counted on the day an order was confirmed. Cancelled orders are left out of every other figure. Prices include GST.</p>
+          <p className="a-cardhint">Counted on the day an order was confirmed. Cancelled and returned orders are left out of every other figure. Prices include GST.</p>
         </div>
         {s.orders > 0 && (
           <>

@@ -6,6 +6,7 @@ import { TotalsList } from "@/components/shop/TotalsList";
 import { formatPaise } from "@/lib/catalogue";
 import { api, send, useShop, type Order } from "@/lib/shop-client";
 import { STATES } from "../../../../server/src/shared/states";
+import { OrderAgain, Requests } from "./requests";
 
 // The address is /order#id=…&key=…. The key opens the order, so it is taken out
 // of the address at once, where other scripts and the browser's history would
@@ -98,7 +99,8 @@ function Found({ id, orderKey }: { id: string; orderKey?: string }) {
               </li>
             ))}
           </ul>
-          <TotalsList totals={order.totals} totalLabel={order.paymentStatus === "paid" ? "Total paid" : order.method === "cod" && order.status !== "cancelled" ? "To pay on delivery" : "Total"} />
+          <TotalsList totals={order.totals} totalLabel={order.paymentStatus === "paid" ? "Total paid" : order.method === "cod" && order.paymentStatus === "unpaid" && order.status !== "cancelled" ? "To pay on delivery" : "Total"} />
+          <Requests order={order} orderKey={orderKey} onChange={setOrder} />
         </section>
         <aside className="bag-sum">
           <h2>Delivery to</h2>
@@ -113,6 +115,7 @@ function Found({ id, orderKey }: { id: string; orderKey?: string }) {
             +91 {order.address.phone}
           </address>
           {order.invoice && order.status !== "cancelled" && <InvoiceButton order={order} orderKey={orderKey} />}
+          {order.status !== "pending" && order.status !== "expired" && <OrderAgain items={order.items} />}
           {customer && (
             <Link className="text-btn" href="/account">
               All your orders
@@ -159,6 +162,20 @@ function Heading({ order: o, waiting }: { order: Order; waiting: boolean }) {
       <>
         <h1>Your order was delivered</h1>
         <p>If anything isn’t right, contact us and quote order {o.number}.</p>
+      </>
+    );
+  }
+  if (o.status === "returned") {
+    return (
+      <>
+        <h1>We have your return</h1>
+        <p>
+          {o.paymentStatus === "refunded"
+            ? "We’ve sent your money back. Banks usually take 5 to 7 working days to show it."
+            : o.paymentStatus === "refund_due"
+              ? `We’re sending your money back.${o.method === "cod" ? " As you paid in cash, we’ll contact you about how to send it." : ""}`
+              : "There is nothing left to pay."}
+        </p>
       </>
     );
   }

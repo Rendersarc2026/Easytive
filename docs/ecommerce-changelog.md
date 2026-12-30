@@ -6,6 +6,24 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: customers, sales, requests, returns and staff (Phase 4, last part)
+
+**Added**
+- `/admin/customers`: one line for each email address, accounts and guests, with orders and money spent.
+- `/admin/sales`: totals by day and product for any period up to a year, and a CSV for the accountant with every invoice line, its HSN and its GST. Days are counted by the clock in India.
+- Customers can ask to cancel (before it ships) or return (within the days in Shop settings) from their order page. Each can be asked once. Staff see a notice; an owner agrees or says no with a message. Shipping an order answers an open cancel request.
+- Returns: an owner marks the order returned once the packs are back, chooses whether they go back into stock, and an online payment is refunded. Cash is sent back by hand, then marked as paid back.
+- "Order again" on the order page.
+- Two kinds of admin account. **Owner** does everything; **Staff** sees orders and marks them packed, shipped, delivered and cash received. The API refuses staff anything not on a short list, so a new route is for owners until someone decides otherwise. `/admin/staff` adds people, changes access, resets passwords and switches accounts off.
+
+**Rules:** only whole orders are returned and refunded, delivery included. An owner can't change their own account, so one always remains. Existing accounts are owners.
+
+**Not yet:** customers and staff get no email about a request or its answer (Phase 5). Sales leave out an order once it is cancelled or returned, even from an earlier month; the file marks it instead.
+
+**Changed:** migrations `20261230114703_order_requests` (store) and `0014_admin_access.sql` (admin). `0013` is already taken on `main`. The site reads the new column only while `SHOP_ENABLED=true`.
+
+**Checked:** 222 API tests (13 new), 34 site tests (2 new), lint, typechecks, build with the shop off, and a browser run of every screen with two more real refunds in Razorpay's test mode.
+
 ## 30 December 2026: coupons and order search (Phase 4, second part)
 
 **Added:** `/admin/coupons`: add a coupon (percentage or rupees, smallest order, largest discount, days, limits), change it, or switch it off. The list shows how often each was used and what it gave away; cancelled and unpaid orders don't count. A code can't be reused. Orders can be searched by number, name, email, phone or tracking number, together with the status filters.

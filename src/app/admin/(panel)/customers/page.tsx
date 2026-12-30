@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listCustomers } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Customers" };
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 export default async function CustomersPage({ searchParams }: PageProps<"/admin/customers">) {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   const asked = await searchParams;
   const q = String(asked.q ?? "").trim().slice(0, 100);
@@ -75,7 +75,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
           </table>
         </div>
       )}
-      <p className="a-cardhint">Cancelled orders are not counted.</p>
+      <p className="a-cardhint">Cancelled and returned orders are not counted.</p>
       {(page > 1 || more) && (
         <p className="a-actions">
           {page > 1 && (

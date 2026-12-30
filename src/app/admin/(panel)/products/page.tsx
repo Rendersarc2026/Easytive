@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listProducts, stockAlerts } from "@/data/shop-admin";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { StockCount } from "./product-form";
@@ -10,7 +10,7 @@ import { StockCount } from "./product-form";
 export const metadata: Metadata = { title: "Products" };
 
 export default async function ProductsPage() {
-  await requireUser();
+  await requireOwner();
   if (!SHOP_ENABLED) notFound();
   const products = await listProducts();
   const alerts = stockAlerts(products);

@@ -8,6 +8,7 @@ import { invoicePdf } from "../invoices/pdf.js";
 import { idParams } from "../products/products.schema.js";
 import { readSettings, saveSettings, settingsShape } from "../settings/settings.service.js";
 import { adminOrder, listOrders, ORDER_FILTERS } from "./orders.service.js";
+import { answerBody, answerRequest } from "./requests.js";
 import { sendRefunds, stepBody, takeStep } from "./steps.js";
 
 const listQuery = z.object({ q: z.string().trim().max(100).optional(), customer: z.string().trim().toLowerCase().max(254).optional(), filter: z.enum(ORDER_FILTERS).optional(), before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
@@ -23,8 +24,16 @@ export function adminOrderRoutes(services: StoreServices): Router {
     endpoint({ params: idParams, body: stepBody }, async ({ params: { id }, body }, _req, res) => {
       await takeStep(db, id, body, adminId(res));
       // The cancelling stands either way: money that can't be sent now stays marked as due.
-      const refundFailed = body.action === "cancel" && !(await sendRefunds(services, id, adminId(res)));
+      const refundFailed = (body.action === "cancel" || body.action === "return") && !(await sendRefunds(services, id, adminId(res)));
       res.json({ order: await adminOrder(db, id), refundFailed });
+    }),
+  );
+  router.post(
+    "/orders/:id/request",
+    endpoint({ params: idParams, body: answerBody }, async ({ params, body }, _req, res) => {
+      const { id } = await adminOrder(db, params.id);
+      await answerRequest(db, id, body, adminId(res));
+      res.json({ order: await adminOrder(db, id) });
     }),
   );
   router.post(

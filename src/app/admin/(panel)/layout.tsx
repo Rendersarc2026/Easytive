@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
+import { SHOP_ENABLED } from "@/lib/shop";
 import { logout } from "../auth-actions";
 import AdminNav from "./nav";
 import { AdminShell } from "./shell";
@@ -13,6 +14,13 @@ import { ConfirmButton, Spinner } from "@/app/admin/buttons";
 // loading.tsx gives it its own Suspense boundary, so a click shows the loading
 // state at once instead of waiting on the session lookup. The session read
 // also aborts prerendering at that point, so no page body lands in the shell.
+
+// The full menu shows at once; for staff it is then cut down to what they can use.
+// Only for tidiness: each page checks what the account may do.
+async function MainNav() {
+  const user = await getCurrentUser();
+  return user?.access === "staff" ? <AdminNav links={[{ href: "/admin/orders", label: "Orders" }]} /> : <AdminNav />;
+}
 
 // Who is signed in, plus the links that depend on it. Request-time, so it
 // streams into the sidebar behind its own boundary.
@@ -28,7 +36,7 @@ async function AccountLinks() {
         </span>
         <span className="a-accountmeta">
           <span className="a-accountemail">{user.email}</span>
-          <span className="a-accountrole">Signed in</span>
+          <span className="a-accountrole">{SHOP_ENABLED ? (user.access === "owner" ? "Owner" : "Staff") : "Signed in"}</span>
         </span>
       </div>
       <AdminNav links={links} label="Account" />
@@ -44,7 +52,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       sidebar={
         <>
           <div className="a-brand">Easytive</div>
-          <AdminNav />
+          <Suspense fallback={<AdminNav />}>
+            <MainNav />
+          </Suspense>
           <div className="a-sidetail">
             <Suspense fallback={null}>
               <AccountLinks />

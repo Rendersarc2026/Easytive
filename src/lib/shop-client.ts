@@ -27,7 +27,7 @@ export type Totals = { subtotalPaise: number; discountPaise: number; shippingPai
 export type Order = {
   id: string;
   number: string;
-  status: "pending" | "confirmed" | "packed" | "shipped" | "delivered" | "expired" | "cancelled";
+  status: "pending" | "confirmed" | "packed" | "shipped" | "delivered" | "returned" | "expired" | "cancelled";
   method: "razorpay" | "cod";
   paymentStatus: "unpaid" | "paid" | "refund_due" | "refunded";
   createdAt: string;
@@ -35,6 +35,10 @@ export type Order = {
   address: Omit<Address, "id" | "isDefault">;
   items: { variantId: string; name: string; packName: string; quantity: number; unitPricePaise: number }[];
   totals: Totals;
+  /** Newest first. */
+  requests: { kind: "cancel" | "return"; status: "open" | "accepted" | "declined"; reason: string; answer: string; createdAt: string }[];
+  /** What can still be asked for. Only on the order's own page. */
+  ask?: { cancel: boolean; returnUntil: string | null; openedAccepted: boolean; customerPaysReturn: boolean };
   courier: string;
   trackingNumber: string;
   couponCode: string | null;
@@ -150,7 +154,7 @@ const changeCart = (method: "POST" | "PUT", path: string, body: object) =>
     return cart;
   });
 
-export const addToBag = (variantId: string) => changeCart("POST", "/cart/items", { variantId, quantity: 1 });
+export const addToBag = (variantId: string, quantity = 1) => changeCart("POST", "/cart/items", { variantId, quantity });
 export const setQuantity = (variantId: string, quantity: number) => changeCart("PUT", `/cart/items/${variantId}`, { quantity });
 
 export const setSaved = (slug: string, on: boolean) =>

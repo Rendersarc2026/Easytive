@@ -14,9 +14,11 @@ import { deliveryAddress } from "../addresses/addresses.js";
 import { invoicePdf } from "../invoices/pdf.js";
 import { sendConfirmations } from "../orders/emails.js";
 import { note } from "../orders/holds.js";
+import { askBody, askFor } from "../orders/requests.js";
 import { customerOrders, findOrderId, viewOrder } from "../orders/orders.service.js";
 import { check, logOutcome, settle, take } from "../orders/settle.js";
 import { idParams } from "../products/products.schema.js";
+import { readSettings } from "../settings/settings.service.js";
 import { placeOrder, quote } from "./checkout.service.js";
 
 export type StoreServices = { db: Db; provider: PaymentProvider | null; send: SendEmail; siteUrl: string; logger: Logger };
@@ -124,6 +126,17 @@ export function orderRoutes(services: StoreServices): Router {
         await sendConfirmations(db, services, id);
       }
       res.json({ order: await viewOrder(db, id) });
+    }),
+  );
+
+  /** Asking to cancel or return. Staff decide. */
+  router.post(
+    "/:id/requests",
+    asking,
+    endpoint({ params: idParams, body: askBody }, async ({ params, body }, req, res) => {
+      const id = await myOrder(db, params.id, req, res);
+      await askFor(db, id, body, await readSettings(db));
+      res.status(201).json({ order: await viewOrder(db, id) });
     }),
   );
 

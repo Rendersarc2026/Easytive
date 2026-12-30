@@ -1754,3 +1754,72 @@ html:has(.a-shell[data-menu="open"]) {
 .pa-facts + .a-cardhint {
   margin-top: 16px;
 }
+
+.pa-steps .pa-alert {
+  margin: 0;
+}
+
+.pa-steps .pa-alert > p {
+  margin: 0 0 4px;
+}
+
+/* ---- Staff ----------------------------------------------------------------------- */
+
+.pa-accounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 14px;
+  border-top: 1px solid #e4e3df;
+}
+
+.pa-accounts li:first-child {
+  border-top: 0;
+}
+
+.pa-accounts strong {
+  overflow-wrap: anywhere;
+}
+
+.pa-accounts p {
+  margin: 2px 0 0;
+  color: #7a7168;
+  font-size: 14px;
+}
+
+.pa-accountforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pa-accountforms .a-actions {
+  flex-wrap: wrap;
+}
+
+.pa-steps .a-btn,
+.a-form .a-btn {
+  flex: none;
+}
+
+.pa-accounts + details summary {
+  padding-block: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pa-accountforms .pa-saved:empty {
+  display: none;
+}
+
+.pa-saved {
+  overflow-wrap: anywhere;
+}
