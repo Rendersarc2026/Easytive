@@ -17,10 +17,10 @@ export const rateLimiter = (perMinute: number) =>
     },
   });
 
-type Attempts = { windowMs: number; limit: number; /** Count only answers of 400 and up, or those `failed` picks out. */ failuresOnly?: boolean; failed?: (res: Response) => boolean; /** Default: the client's address. Null is not counted. */ key?: (req: Request) => string | null };
+type Attempts = { windowMs: number; limit: number; /** Count only answers of 400 and up, or those `failed` picks out. */ failuresOnly?: boolean; failed?: (res: Response) => boolean; /** Default: a 429. Otherwise the request goes on, marked by this. */ overLimit?: (res: Response) => void; /** Default: the client's address. Null is not counted. */ key?: (req: Request) => string | null };
 
 /** For routes worth guessing at: signing in, links by email. In memory too, so a restart forgives. */
-export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, failed = (res) => res.statusCode >= 400, key = (req) => ipKeyGenerator(req.ip ?? "") }: Attempts) =>
+export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, failed = (res) => res.statusCode >= 400, overLimit, key = (req) => ipKeyGenerator(req.ip ?? "") }: Attempts) =>
   rateLimit({
     windowMs,
     limit,
@@ -30,7 +30,11 @@ export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, failed =
     legacyHeaders: false,
     skip: (req) => key(req) === null,
     keyGenerator: (req) => key(req) ?? "",
-    handler: () => {
+    handler: (_req, res, next) => {
+      if (overLimit) {
+        overLimit(res);
+        return next();
+      }
       throw new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a while and try again.");
     },
   });

@@ -51,13 +51,11 @@ export async function tidy(db: Db, now = Date.now()): Promise<void> {
   await db.emailLink.updateMany({ where: { isActive: true, expiresAt: { lt: new Date(now) } }, data: { isActive: false } });
 }
 
-/** Runs all of it every half minute, one round at a time. Returns a way to stop. */
-export function startSweeping(deps: Dependencies): () => void {
-  let busy = false;
+/** Runs all of it every half minute, one round at a time. Stopping waits for the round in progress. */
+export function startSweeping(deps: Dependencies): () => Promise<void> {
+  let current: Promise<void> | null = null;
   let tidied = 0;
   const round = async () => {
-    if (busy) return;
-    busy = true;
     try {
       await expireHolds(deps);
       await sendConfirmations(deps.db, deps);
@@ -67,11 +65,13 @@ export function startSweeping(deps: Dependencies): () => void {
       }
     } catch (err) {
       deps.logger.error({ err }, "sweep failed");
-    } finally {
-      busy = false;
     }
   };
-  const timer = setInterval(() => void round(), MINUTE / 2);
-  void round();
-  return () => clearInterval(timer);
+  const start = () => void (current ??= round().finally(() => (current = null)));
+  const timer = setInterval(start, MINUTE / 2);
+  start();
+  return async () => {
+    clearInterval(timer);
+    await current;
+  };
 }

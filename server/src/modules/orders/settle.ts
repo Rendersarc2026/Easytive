@@ -3,7 +3,7 @@ import type { Db } from "../../db.js";
 import type { PaymentProvider, ProviderPayment } from "../../providers/razorpay.js";
 import { rupees } from "../../lib/rupees.js";
 import { limitReached, lockCoupon } from "../checkout/coupons.js";
-import { confirm, lockOrder, lockPacks, note, takeStock } from "./holds.js";
+import { confirm, lockOrder, lockPacks, note, orderCode, takeStock } from "./holds.js";
 
 /** How long an unpaid order's prices can still be paid. */
 const LATEST_MS = 24 * 3_600_000;
@@ -20,11 +20,13 @@ export type Outcome = "confirmed" | "already" | "refund_due" | "unknown";
 export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome> {
   if (payment.status !== "captured" || !payment.orderId) return "unknown";
   const mine = { provider: "razorpay", providerOrderId: payment.orderId };
-  const row = await db.payment.findFirst({ where: mine, orderBy: { id: "asc" }, select: { id: true, orderId: true, amountPaise: true } });
+  const row = await db.payment.findFirst({ where: mine, orderBy: { id: "asc" }, select: { id: true, orderId: true, amountPaise: true, order: { select: { cartId: true } } } });
   if (!row) return "unknown";
 
   return db.$transaction(
     async (tx) => {
+      // The bag first, as when ordering: no newer order can start from it while this one is settled.
+      await tx.$queryRaw`select 1 from shop.cart where id = ${row.order.cartId}::uuid for update`;
       const order = await lockOrder(tx, row.orderId);
       if (await tx.payment.findFirst({ where: { provider: "razorpay", providerPaymentId: payment.id }, select: { id: true } })) return "already";
 
@@ -41,6 +43,9 @@ export async function settle(db: Db, payment: ProviderPayment): Promise<Outcome>
       if (order.status !== "pending") {
         // Paid after the hold ran out. The order can still stand if everything it was promised is there.
         if (order.status !== "expired" || Date.now() - order.createdAt.getTime() > LATEST_MS) return refund("Paid long after the order had closed");
+        // Bought again since, or about to be: sending both would be the same goods twice.
+        const newer = await tx.order.findFirst({ where: { number: { gt: order.number }, status: { in: ["pending", "confirmed"] }, OR: [{ cartId: order.cartId }, { email: order.email }] }, select: { number: true } });
+        if (newer) return refund(`Paid after order ${orderCode(newer.number)} had taken its place`);
         await lockPacks(tx, order.items.map((i) => i.variantId));
         const redemption = await tx.couponRedemption.findUnique({ where: { orderId: order.id }, include: { coupon: true } });
         if (redemption) {

@@ -1,5 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { invoiceLines } from "../src/modules/invoices/pdf.js";
+import { invoiceLines, printableLines } from "../src/modules/invoices/pdf.js";
 import { DEFAULTS } from "../src/modules/settings/settings.service.js";
 import { admin, adminSession, db, newEmail, onSale, shopper } from "./helpers.js";
 
@@ -18,9 +19,10 @@ afterAll(async () => {
 async function buyWithCash(sale: Parameters<typeof onSale>[0] = {}, to: object = {}) {
   const [pack, browser] = [await onSale(sale), shopper()];
   await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 }).expect(200);
-  const { totals, methods } = (await browser.post("/checkout/quote", { method: "cod", couponCode: "", pincode: "" })).body;
-  const res = await browser.post("/checkout", { email: newEmail(), address: { ...address, ...to }, saveAddress: false, method: "cod", couponCode: "", expectedTotalPaise: totals.totalPaise });
-  return { pack, browser, methods, res };
+  const { totals, methods, cart } = (await browser.post("/checkout/quote", { method: "cod", couponCode: "", pincode: "" })).body;
+  const body = { requestId: randomBytes(16).toString("hex"), expectedCount: cart.count, email: newEmail(), address: { ...address, ...to }, saveAddress: false, method: "cod", couponCode: "", expectedTotalPaise: totals.totalPaise };
+  const res = await browser.post("/checkout", body);
+  return { pack, browser, methods, body, res };
 }
 
 describe("settings", () => {
@@ -47,7 +49,10 @@ describe("settings", () => {
   test("cash on delivery is off until switched on, then follows its fee and limit", async () => {
     expect((await buyWithCash()).res.body.error.code).toBe("method_unavailable");
     await api.put("/settings", { ...DEFAULTS, cod: { enabled: true, feePaise: 2_500, maxOrderPaise: 100_000 } }).expect(200);
-    const { pack, browser, res } = await buyWithCash();
+    const { pack, browser, body, res } = await buyWithCash();
+    // The answer got lost and the page asks again: the same order, not a second one or an empty bag.
+    const again = await browser.post("/checkout", body);
+    expect([again.status, again.body.order.id]).toEqual([201, res.body.order.id]);
     expect([res.status, res.body.payment, res.body.order.status]).toEqual([201, null, "confirmed"]);
     expect(await pack.stock()).toBe(19);
     expect((await browser.get("/me")).body.cart.count).toBe(0);
@@ -88,6 +93,10 @@ describe("invoices", () => {
     expect(own.body.subarray(0, 5).toString()).toBe("%PDF-");
     await api.get(`/orders/${id}/invoice.pdf`).expect(200);
     await browser.get(`/orders/${id}/invoice.pdf`).expect(404);
+  });
+
+  test("an address typed on several lines prints on several lines", () => {
+    expect(printableLines("12 MG Road\nKochi\r\n\nKerala ₹ ആ")).toEqual(["12 MG Road", "Kochi", "Kerala Rs.  ?"]);
   });
 
   test("its lines add up to what was paid, with delivery at the highest rate", () => {

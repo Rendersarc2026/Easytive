@@ -1,7 +1,7 @@
 # Easytive store: development plan
 
 26 December 2026 · branch `abin/ecommerce` · worktree `/home/abin/Desktop/work/Easytive-shop`
-Status: **approved 26 December 2026. Phases 0 to 2 done; Phase 3 in progress.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
+Status: **approved 26 December 2026. Phases 0 to 3 done, except receiving real Razorpay webhooks, which needs a public address.** Progress: [ecommerce-changelog.md](ecommerce-changelog.md)
 
 Sources: `Easytive-Timeline.pdf` (16 Dec 2026), `Easytive Delay Tracker.xlsx`, design branch `abin/future-update`, the product image, and the code on `main`.
 

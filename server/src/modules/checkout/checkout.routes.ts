@@ -23,8 +23,8 @@ export type StoreServices = { db: Db; provider: PaymentProvider | null; send: Se
 
 const MINUTE = 60_000;
 const method = z.enum(["razorpay", "cod"]);
-/** Typed by hand, so forgiving about capitals and spaces. Blank means none. */
-const couponCode = z.string().max(40).transform((s) => s.replace(/\s/g, "").toUpperCase()).pipe(z.string().regex(/^[A-Z0-9]{0,24}$/, "That code isn’t valid."));
+/** Typed by hand, so forgiving about capitals, spaces and dashes. Blank means none. */
+const couponCode = z.string().max(40).transform((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, ""));
 const quoteBody = z.object({ method, couponCode, pincode: z.string().trim().regex(/^([1-9]\d{5})?$/) });
 const orderBody = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -32,8 +32,10 @@ const orderBody = z.object({
   saveAddress: z.boolean(),
   method,
   couponCode,
-  /** What the page showed. Never what is charged: a different answer here stops the order. */
+  /** What the page showed. Never what is charged or sent: a different answer here stops the order. */
   expectedTotalPaise: z.number().int().positive(),
+  expectedCount: z.number().int().positive(),
+  requestId: z.string().regex(/^[0-9a-f]{32}$/),
 });
 const confirmBody = z.object({ paymentId: z.string().regex(/^pay_\w{1,40}$/), signature: z.string().max(200) });
 
@@ -48,17 +50,19 @@ export function checkoutRoutes(services: StoreServices): Router {
   const router = Router();
   router.post(
     "/quote",
-    // Wrong codes only: many phones share one address, and most requests here are just a new total.
+    // Codes that don't exist only: many phones share one address, and most requests
+    // here are just a new total. Past the limit the total still comes, without a coupon.
     attemptLimiter({
       windowMs: 15 * MINUTE,
       limit: 30,
       failuresOnly: true,
-      failed: (res) => res.locals.wrongCode === true,
+      failed: (res) => res.locals.unknownCode === true,
+      overLimit: (res) => void (res.locals.tooManyCodes = true),
       key: (req) => ((req.body as { couponCode?: unknown } | undefined)?.couponCode ? ipKeyGenerator(req.ip ?? "") : null),
     }),
     endpoint({ body: quoteBody }, async ({ body }, _req, res) => {
-      const answer = await quote(db, provider, shopperOf(res), body);
-      res.locals.wrongCode = Boolean(answer.coupon?.problem);
+      const { answer, unknownCode } = await quote(db, provider, shopperOf(res), body, res.locals.tooManyCodes === true);
+      res.locals.unknownCode = unknownCode;
       res.json(answer);
     }),
   );

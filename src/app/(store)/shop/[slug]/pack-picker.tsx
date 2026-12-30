@@ -1,12 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { AVAILABILITY_TEXT, formatPaise, type Variant } from "@/lib/catalogue";
-import { addToBag, useShop } from "@/lib/shop-client";
+import { useEffect, useState } from "react";
+import { AVAILABILITY_TEXT, formatPaise, type Product, type Variant } from "@/lib/catalogue";
+import { addToBag, api, useShop } from "@/lib/shop-client";
 
 /** Pack choice, price, stock state and the bag button. */
-export function PackPicker({ variants }: { variants: Variant[] }) {
+export function PackPicker({ slug, variants: built }: { slug: string; variants: Variant[] }) {
+  // The page may have been made a while ago. Stock and prices are asked for again, since they decide what can be bought.
+  const [variants, setVariants] = useState(built);
+  useEffect(() => {
+    let here = true;
+    api<{ product: Product }>("GET", `/products/${slug}`).then(
+      ({ product }) => here && product.variants.length > 0 && setVariants(product.variants),
+      () => {}, // The page's own copy will do; the bag checks again anyway.
+    );
+    return () => {
+      here = false;
+    };
+  }, [slug]);
   const [id, setId] = useState((variants.find((v) => v.availability !== "sold_out") ?? variants[0]).id);
   const v = variants.find((x) => x.id === id) ?? variants[0];
   const soldOut = v.availability === "sold_out";

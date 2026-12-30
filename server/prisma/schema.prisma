@@ -278,6 +278,8 @@ model Order {
   cartId        String            @map("cart_id") @db.Uuid
   /// What was asked for. The same again means the same order, not a second one.
   fingerprint   String
+  /// Made by the page for one press of the button, so asking again after a lost answer finds this order.
+  requestId     String?           @map("request_id")
   /// pending, confirmed, expired or cancelled.
   status        String            @default("pending")
   method        String
@@ -300,6 +302,8 @@ model Order {
   codFeePaise   Int               @map("cod_fee_paise")
   totalPaise    Int               @map("total_paise")
   confirmedAt   DateTime?         @map("confirmed_at") @db.Timestamptz(6)
+  /// When sending the confirmation began. Old, with no emailedAt: it was cut off, and is tried again.
+  emailingAt    DateTime?         @map("emailing_at") @db.Timestamptz(6)
   /// When the confirmation email went. Null on a confirmed order means it is still owed.
   emailedAt     DateTime?         @map("emailed_at") @db.Timestamptz(6)
   isActive      Boolean           @default(true) @map("is_active")

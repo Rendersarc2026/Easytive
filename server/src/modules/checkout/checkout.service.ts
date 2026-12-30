@@ -10,7 +10,7 @@ import { rememberAddress, type DeliveryAddress } from "../addresses/addresses.js
 import { findCart, viewCart } from "../cart/cart.service.js";
 import { confirm, lockOrder, lockPacks, note, orderCode, release, takeStock, type Tx } from "../orders/holds.js";
 import { readSettings, type Settings } from "../settings/settings.service.js";
-import { lockCoupon, applyCoupon } from "./coupons.js";
+import { applyCoupon, lockCoupon, UNKNOWN_COUPON } from "./coupons.js";
 import { shareDiscount, totals, type Method, type Totals } from "./totals.js";
 
 const MINUTE = 60_000;
@@ -30,41 +30,46 @@ const NOT_SERVED = "We don’t deliver to this PIN code yet.";
 
 export type QuoteInput = { method: Method; couponCode: string; pincode: string };
 
-export async function quote(db: Db, provider: PaymentProvider | null, shopper: Shopper, { method, couponCode, pincode }: QuoteInput) {
+export async function quote(db: Db, provider: PaymentProvider | null, shopper: Shopper, { method, couponCode, pincode }: QuoteInput, tooManyCodes = false) {
   const [cart, settings] = await Promise.all([viewCart(db, shopper), readSettings(db)]);
   let coupon: { code: string; problem: string | null } | null = null;
+  let unknownCode = false;
   let discountPaise = 0;
-  if (couponCode && cart.count) {
+  if (couponCode && tooManyCodes) coupon = { code: couponCode, problem: "Too many wrong codes. Wait 15 minutes, then try again." };
+  else if (couponCode && cart.count) {
     try {
-      const used = await applyCoupon(db, couponCode, cart.subtotalPaise, shopper.customer?.email ?? null);
+      const used = await applyCoupon(db, couponCode, cart.subtotalPaise, shopper.customer?.email ?? null, findCart(shopper));
       discountPaise = used.discountPaise;
       coupon = { code: used.code, problem: null };
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       coupon = { code: couponCode, problem: err.message };
+      unknownCode = err.code === UNKNOWN_COUPON;
     }
   }
   const cost = (m: Method) => totals({ subtotalPaise: cart.subtotalPaise, discountPaise, method: m, ...settings });
-  return {
+  const answer = {
     cart,
     totals: cost(method),
     coupon,
     pinProblem: pincode && settings.delivery.blockedPincodes.includes(pincode) ? NOT_SERVED : null,
     methods: { razorpay: { problem: provider ? null : "Paying online is not available right now." }, cod: { offered: settings.cod.enabled, feePaise: settings.cod.feePaise, problem: codProblem(settings, cost("cod").totalPaise) } },
   };
+  return { answer, unknownCode };
 }
 
 // ---- Placing it ------------------------------------------------------------------
 
-export type OrderInput = { email: string; address: DeliveryAddress; saveAddress: boolean; method: Method; couponCode: string; expectedTotalPaise: number };
+export type OrderInput = { email: string; address: DeliveryAddress; saveAddress: boolean; method: Method; couponCode: string; expectedTotalPaise: number; expectedCount: number; requestId: string };
 type Placed = { id: string; number: number; accessKey: string; totalPaise: number; status: string; holdExpiresAt: Date | null };
 
 const changed = (message: string) => new ApiError(409, "bag_changed", message);
 
-function linesOf(cart: View) {
+/** What can be bought, which is what the page shows. It must be as much as the shopper saw. */
+function linesOf(cart: View, expectedCount: number) {
   if (!cart.items.length) throw new ApiError(409, "bag_empty", "Your bag is empty.");
-  if (cart.items.some((i) => i.quantity !== i.wanted)) throw changed("Something in your bag has sold out or run low. Check your bag, then try again.");
-  return cart.items.map(({ variantId, quantity, pricePaise }) => ({ variantId, quantity, pricePaise }));
+  if (!cart.count || cart.count !== expectedCount) throw changed("Something in your bag has changed or run low. Check your order, then try again.");
+  return cart.items.filter((i) => i.quantity > 0).map(({ variantId, quantity, pricePaise }) => ({ variantId, quantity, pricePaise }));
 }
 
 async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, email: string): Promise<Placed> {
@@ -77,11 +82,15 @@ async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, emai
       // One order at a time per bag, so a double click finds the first one's order.
       await tx.$queryRaw`select 1 from shop.cart where id = ${cartId}::uuid for update`;
 
+      // Asked again because the answer got lost: it is confirmed already, and the bag is empty.
+      const done = await tx.order.findFirst({ where: { cartId, requestId: input.requestId, status: "confirmed" } });
+      if (done) return done;
+
       const waiting = await tx.order.findFirst({ where: { cartId, status: "pending" }, select: { id: true } });
       const locked = waiting && (await lockOrder(tx, waiting.id));
       const previous = locked?.status === "pending" ? locked : null;
       const [cart, settings] = [await viewCart(tx, shopper), await readSettings(tx)];
-      const lines = linesOf(cart);
+      const lines = linesOf(cart, input.expectedCount);
       const { address, method, couponCode, expectedTotalPaise } = input;
       const fingerprint = createHash("sha256").update(JSON.stringify([email, shopper.customer?.id, address, method, couponCode, expectedTotalPaise, lines])).digest("hex");
       if (previous?.fingerprint === fingerprint && previous.holdExpiresAt!.getTime() - Date.now() > ENOUGH_MS) return previous;
@@ -105,6 +114,7 @@ async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, emai
           customerId: shopper.customer?.id ?? null,
           cartId,
           fingerprint,
+          requestId: input.requestId,
           method,
           email,
           ...address,
@@ -122,6 +132,10 @@ async function placeInDatabase(db: Db, shopper: Shopper, input: OrderInput, emai
         select: { id: true, number: true },
       });
       if (!(await takeStock(tx, lines, number))) throw changed("Something in your bag has just sold out. Check your bag, then try again.");
+      // The bag keeps the smaller number it showed, so nothing is left over once this is paid.
+      for (const l of cart.items.filter((i) => i.quantity > 0 && i.quantity < i.wanted)) {
+        await tx.cartItem.update({ where: { cartId_variantId: { cartId, variantId: l.variantId } }, data: { quantity: l.quantity } });
+      }
       await note(tx, id, "placed");
       const order = await lockOrder(tx, id);
       // Nothing to wait for with cash on delivery.
@@ -160,7 +174,7 @@ export async function placeOrder({ db, provider, logger }: { db: Db; provider: P
   }
 
   let payment = null;
-  if (input.method === "razorpay" && provider) {
+  if (input.method === "razorpay" && provider && order.status === "pending") {
     try {
       const orderId = await providerOrder(db, provider, order);
       payment = { keyId: provider.keyId, orderId, amountPaise: order.totalPaise, seconds: Math.floor((order.holdExpiresAt!.getTime() - Date.now()) / 1000) };

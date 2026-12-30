@@ -110,7 +110,7 @@ async function ProductDetails({ params }: { params: PageProps<"/shop/[slug]">["p
         <h1>{p.name}</h1>
         {p.descriptor && <p className="pdp-desc">{p.descriptor}</p>}
         <SampleNote products={[p]} />
-        <PackPicker variants={p.variants} />
+        <PackPicker slug={p.slug} variants={p.variants} />
         <SaveButton slug={p.slug} name={p.name} />
         {p.description && <p className="pdp-text">{p.description}</p>}
         {p.ingredients.length > 0 && (

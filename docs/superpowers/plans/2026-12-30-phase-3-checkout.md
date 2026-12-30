@@ -26,4 +26,4 @@ Local databases only. Money in whole paise. New tables: `@@schema("shop")`, `is_
 - [x] 4. **Invoice PDF.** `GET /orders/:id/invoice.pdf`.
 - [x] 5. **Admin API and screens.** `/admin/settings`, `/admin/orders`.
 - [x] 6. **Store pages.** `/checkout`, `/order`, bag button, security policy for `/checkout`.
-- [ ] 7. **Checks.** Real Razorpay test payments in a browser, shop-off build, security and code review, docs.
+- [x] 7. **Checks.** Real Razorpay test payments in a browser, shop-off build, security and code review, docs.

@@ -20,7 +20,37 @@ type Quote = {
 };
 type Placed = { order: { id: string; key: string; number: string; status: Order["status"] }; payment: Payment | null };
 
-const orderPage = (order: { id: string; key: string }) => `/order#id=${order.id}&key=${order.key}`;
+/** For good: a page brought back by the Back button would still be waiting for a payment that is done. */
+function leaveFor(order: { id: string; key: string }): Promise<never> {
+  window.addEventListener("pageshow", (e) => e.persisted && window.location.reload());
+  // A full load on purpose: it leaves behind the looser security policy that Razorpay needs here.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/order#id=${order.id}&key=${order.key}`);
+  // Keeps the page as it is until the next one arrives.
+  return new Promise<never>(() => {});
+}
+
+/** The last order sent, while no answer has come. It may have gone through. */
+let unanswered: { json: string; requestId: string } | null = null;
+
+const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Sends an order. The same one sent again keeps its number, so the shop answers with the first instead of making two. */
+async function sendOrder(order: object): Promise<Placed> {
+  const json = JSON.stringify(order);
+  unanswered = { json, requestId: unanswered?.json === json ? unanswered.requestId : newRequestId() };
+  return resend();
+}
+async function resend(): Promise<Placed> {
+  const { json, requestId } = unanswered!;
+  const placed = await api<Placed>("POST", "/checkout", { ...JSON.parse(json), requestId }).catch((err: ShopError) => {
+    // Only a real answer settles it.
+    if (err.code !== "offline" && err.code !== "unknown") unanswered = null;
+    throw err;
+  });
+  unanswered = null;
+  return placed;
+}
 
 export function CheckoutView() {
   const { status, cart, customer } = useShop();
@@ -43,6 +73,7 @@ export function CheckoutView() {
     );
   }
   if (cart.count === 0) {
+    if (unanswered) return <Unanswered />;
     return (
       <div className="shop-empty">
         <h1>{cart.items.length ? "Everything in your bag has sold out" : "Your bag is empty"}</h1>
@@ -54,6 +85,33 @@ export function CheckoutView() {
   }
   // A new sign-in starts the form again, with that account's addresses.
   return <Checkout key={customer?.email ?? "guest"} cart={cart} customer={customer} />;
+}
+
+/** Shown when the bag emptied while the answer to an order got lost, which means it went through. */
+function Unanswered() {
+  const [state, setState] = useState<{ asking: boolean; problem: string }>({ asking: false, problem: "" });
+  const ask = async () => {
+    setState({ asking: true, problem: "" });
+    try {
+      await leaveFor((await resend()).order);
+    } catch (err) {
+      setState({ asking: false, problem: (err as Error).message });
+    }
+  };
+  return (
+    <div className="shop-empty">
+      <h1>Your order may have gone through</h1>
+      <p>We lost the connection before the shop could answer. Check before you order again.</p>
+      <button className="btn btn-dark" type="button" disabled={state.asking} onClick={ask}>
+        {state.asking ? "Checking…" : "Check my order"}
+      </button>
+      {state.problem && (
+        <p className="form-problem" role="alert">
+          {state.problem}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null }) {
@@ -70,8 +128,10 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
 
   useEffect(() => void loadRazorpay().catch(() => {}), []);
 
+  // Once for each account: reloading the bag must not change an address already chosen.
+  const account = customer?.email;
   useEffect(() => {
-    if (!customer) return;
+    if (!account) return;
     let here = true;
     api<{ addresses: Address[] }>("GET", "/addresses").then(
       (res) => {
@@ -86,7 +146,7 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
     return () => {
       here = false;
     };
-  }, [customer]);
+  }, [account]);
 
   // Every amount comes from the shop. Asked again when anything that could change it does.
   useEffect(() => {
@@ -96,6 +156,8 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
         if (!here) return;
         setProblem("");
         setQuote(next);
+        // Switched off since it was chosen.
+        if (!next.methods.cod.offered) setMethod("razorpay");
       },
       (err: Error) => here && setProblem(err.message),
     );
@@ -115,13 +177,14 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
     try {
       // Before the order, so that a blocked script doesn't leave one waiting.
       if (method === "razorpay") await loadRazorpay().catch((err: Error) => Promise.reject(new ShopError(err.message, "no_script")));
-      placed = await api<Placed>("POST", "/checkout", {
+      placed = await sendOrder({
         email,
         address,
         saveAddress: values.saveAddress === "on",
         method,
         couponCode: quote.coupon && !quote.coupon.problem ? quote.coupon.code : "",
         expectedTotalPaise: quote.totals.totalPaise,
+        expectedCount: quote.cart.count,
       });
     } catch (err) {
       if (err instanceof ShopError) {
@@ -136,7 +199,7 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
       throw err;
     }
     const { order, payment } = placed;
-    if (!payment) return window.location.assign(orderPage(order));
+    if (!payment) return leaveFor(order);
 
     setPaying("window");
     try {
@@ -153,9 +216,7 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
         throw err;
       });
       if (returned || now?.order.status !== "pending") {
-        window.location.assign(orderPage(order));
-        // Keep the page covered until the next one arrives.
-        await new Promise(() => {});
+        await leaveFor(order);
       }
       throw new ShopError("The payment window was closed before a payment was made. Your bag is still here, and we’ll hold these items for a few minutes.", "closed");
     } finally {
@@ -177,7 +238,7 @@ function Checkout({ cart, customer }: { cart: Cart; customer: Customer | null })
               Have an account? <a href="/account">Sign in</a> to use a saved address, or carry on as a guest.
             </p>
           )}
-          <ShopForm label={method === "cod" ? `Place order${total ? `, ${total}` : ""}` : `Pay${total ? ` ${total}` : ""}`} busy="One moment…" send={placeOrder} disabled={!quote || Boolean(methodProblem) || Boolean(quote.pinProblem)}>
+          <ShopForm label={method === "cod" ? `Place order${total ? `, ${total}` : ""}` : `Pay${total ? ` ${total}` : ""}`} busy="One moment…" send={placeOrder} disabled={!quote || Boolean(problem) || Boolean(methodProblem) || Boolean(quote.pinProblem)}>
             {(problems) => (
               <>
                 {!customer && (

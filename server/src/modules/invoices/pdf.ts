@@ -39,6 +39,9 @@ export function invoiceLines(order: Order, sellerState: string): InvoiceLine[] {
 /** The built-in PDF fonts know Western letters only; anything else would print as rubbish. */
 const printable = (text: string) => text.replaceAll("₹", "Rs. ").replace(/[^\u0020-\u007e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d]/g, "?");
 
+/** One row for each line typed. */
+export const printableLines = (text: string) => text.split(/\r?\n/).map((line) => printable(line).trim()).filter(Boolean);
+
 const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export async function invoicePdf(db: Db, orderId: string): Promise<{ pdf: Buffer; fileName: string }> {
@@ -65,7 +68,7 @@ export async function invoicePdf(db: Db, orderId: string): Promise<{ pdf: Buffer
   const block = (title: string, rows: string[], x: number, y: number, w: number) => {
     bold().fontSize(9).text(title, x, y, { width: w });
     plain().fontSize(9);
-    for (const row of rows.filter(Boolean)) doc.text(printable(row), { width: w });
+    for (const row of rows.flatMap(printableLines)) doc.text(row, { width: w });
     return doc.y;
   };
 

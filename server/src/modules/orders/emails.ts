@@ -7,21 +7,23 @@ import { orderCode } from "./holds.js";
 
 type Mailer = { send: SendEmail; siteUrl: string; logger: Logger };
 const DAY = 86_400_000;
+const CLAIM_MS = 10 * 60_000;
 
 /**
  * Sends the confirmation for one order, or for every confirmed order still
- * owed one. Marked before sending, so two callers never both send; a failure
- * takes the mark off, and the next sweep tries again.
+ * owed one. Claimed before sending, so two callers never both send. A failure
+ * gives the claim up, and one cut off by a restart runs out, so the sweep tries again.
  */
 export async function sendConfirmations(db: Db, { send, siteUrl, logger }: Mailer, only?: string): Promise<void> {
+  const unclaimed = { emailedAt: null, OR: [{ emailingAt: null }, { emailingAt: { lt: new Date(Date.now() - CLAIM_MS) } }] };
   const owed = await db.order.findMany({
-    where: { ...(only && { id: only }), status: "confirmed", emailedAt: null, confirmedAt: { gt: new Date(Date.now() - 3 * DAY) } },
+    where: { ...(only && { id: only }), status: "confirmed", ...unclaimed, confirmedAt: { gt: new Date(Date.now() - 3 * DAY) } },
     orderBy: { confirmedAt: "asc" },
     take: 20,
     include: { items: { orderBy: { position: "asc" } } },
   });
   for (const o of owed) {
-    const { count } = await db.order.updateMany({ where: { id: o.id, emailedAt: null }, data: { emailedAt: new Date() } });
+    const { count } = await db.order.updateMany({ where: { id: o.id, ...unclaimed }, data: { emailingAt: new Date() } });
     if (!count) continue;
     const row = (label: string, paise: number, sign = "") => (paise ? [`${label}: ${sign}${rupees(paise)}`] : []);
     const text = [
@@ -48,7 +50,9 @@ export async function sendConfirmations(db: Db, { send, siteUrl, logger }: Maile
       await send({ to: o.email, subject: `Your Easytive order ${orderCode(o.number)}`, text });
     } catch (err) {
       logger.error({ err }, "order confirmation not sent");
-      await db.order.update({ where: { id: o.id }, data: { emailedAt: null } });
+      await db.order.update({ where: { id: o.id }, data: { emailingAt: null } });
+      continue;
     }
+    await db.order.update({ where: { id: o.id }, data: { emailedAt: new Date() } });
   }
 }

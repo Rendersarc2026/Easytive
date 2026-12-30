@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { expireHolds, tidy } from "../src/modules/orders/sweep.js";
@@ -11,11 +11,11 @@ afterAll(() => db.$disconnect());
 const address = { fullName: "Asha Nair", phone: "9876543210", line1: "12 Lake Road", line2: "", city: "Kochi", stateCode: "32", pincode: "682001" };
 const MINUTE = 60_000;
 
-type Over = { email?: string; address?: object; couponCode?: string; method?: string; expectedTotalPaise?: number; saveAddress?: boolean };
+type Over = { requestId?: string; expectedCount?: number; email?: string; address?: object; couponCode?: string; method?: string; expectedTotalPaise?: number; saveAddress?: boolean };
 async function order(browser: Shopper, over: Over = {}) {
   const { method = "razorpay", couponCode = "" } = over;
   const { body } = await browser.post("/checkout/quote", { method, couponCode, pincode: "" });
-  return browser.post("/checkout", { email: "guest@test.local", saveAddress: false, expectedTotalPaise: body.totals.totalPaise, ...over, method, couponCode, address: { ...address, ...over.address } });
+  return browser.post("/checkout", { requestId: randomBytes(16).toString("hex"), email: "guest@test.local", saveAddress: false, expectedTotalPaise: body.totals.totalPaise, expectedCount: body.cart.count, ...over, method, couponCode, address: { ...address, ...over.address } });
 }
 /** A guest with one pack in the bag and an order waiting for payment. */
 async function waiting(options: Parameters<typeof onSale>[0] & { quantity?: number; email?: string } = {}) {
@@ -63,12 +63,26 @@ describe("placing an order", () => {
     expect(await pack.stock()).toBe(20);
   });
 
-  test("an empty bag, or one that has run low, is refused", async () => {
-    expect((await shopper().post("/checkout", { email: "a@test.local", address, saveAddress: false, method: "razorpay", couponCode: "", expectedTotalPaise: 100 })).body.error.code).toBe("bag_empty");
+  test("an empty bag, or one that ran low after the page was shown, is refused", async () => {
+    expect((await shopper().post("/checkout", { requestId: "0".repeat(32), expectedCount: 1, email: "a@test.local", address, saveAddress: false, method: "razorpay", couponCode: "", expectedTotalPaise: 100 })).body.error.code).toBe("bag_empty");
     const [pack, browser] = [await onSale(), shopper()];
     await browser.post("/cart/items", { variantId: pack.variantId, quantity: 3 });
     await pack.setStock(2);
-    expect((await order(browser)).body.error.code).toBe("bag_changed");
+    expect((await order(browser, { expectedCount: 3 })).body.error.code).toBe("bag_changed");
+  });
+
+  test("a bag cut down to what is left can be bought as shown, and is empty once paid", async () => {
+    const [low, gone, browser] = [await onSale({ pricePaise: 50_000 }), await onSale(), shopper()];
+    await browser.post("/cart/items", { variantId: low.variantId, quantity: 3 });
+    await browser.post("/cart/items", { variantId: gone.variantId, quantity: 1 });
+    await low.setStock(2);
+    await gone.setStock(0);
+    const res = await order(browser);
+    expect([res.status, res.body.payment?.amountPaise]).toEqual([201, 100_000]);
+    expect(await low.stock()).toBe(0);
+    await webhook("payment.captured", bank.pay(res.body.payment.orderId)).expect(200);
+    const { items } = (await browser.get("/me")).body.cart;
+    expect(items.map((i: { variantId: string; quantity: number }) => [i.variantId, i.quantity])).toEqual([[gone.variantId, 0]]);
   });
 
   test("details are checked", async () => {
@@ -300,6 +314,32 @@ describe("when the time runs out", () => {
     expect(body.refundsDue).toBeGreaterThan(0);
   });
 
+  test("paying an order that a newer one replaced doesn't buy the goods twice", async () => {
+    for (const paidToo of [false, true]) {
+      const old = await waiting({ stock: 9 });
+      const newer = await order(old.browser, { email: old.email, address: { city: "Aluva" } });
+      expect(newer.status).toBe(201);
+      if (paidToo) await webhook("payment.captured", bank.pay(newer.body.payment.orderId)).expect(200);
+      await webhook("payment.captured", bank.pay(old.payment.orderId)).expect(200);
+      expect(await row(old.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due", invoice: null });
+      expect((await row(newer.body.order.id)).status).toBe(paidToo ? "confirmed" : "pending");
+      expect(await old.pack.stock()).toBe(8);
+    }
+  });
+
+  test("a confirmation cut off by a restart is sent again, but not while it is still going out", async () => {
+    const o = await waiting();
+    const began = (minutesAgo: number) => db.order.update({ where: { id: o.id }, data: { status: "confirmed", confirmedAt: new Date(), emailingAt: new Date(Date.now() - minutesAgo * MINUTE) } });
+    const sent = () => outbox.filter((m) => m.to === o.email).length;
+    await began(1);
+    await sendConfirmations(db, services, o.id);
+    expect(sent()).toBe(0);
+    await began(11);
+    await sendConfirmations(db, services, o.id);
+    await sendConfirmations(db, services, o.id);
+    expect(sent()).toBe(1);
+  });
+
   test("a confirmation that could not be sent is sent later", async () => {
     const o = await waiting();
     const broken = { ...services, send: () => Promise.reject(new Error("no")) };
@@ -329,7 +369,7 @@ describe("coupons", () => {
     const c = await coupon({ maxUses: 1 });
     const [pack, browser] = [await onSale({ pricePaise: 50_000 }), shopper()];
     await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 });
-    const placed = await order(browser, { couponCode: ` ${c.code.toLowerCase()} ` });
+    const placed = await order(browser, { couponCode: ` ${c.code.toLowerCase().slice(0, 3)}-${c.code.toLowerCase().slice(3)} ` });
     expect(placed.body.payment.amountPaise).toBe(49_900);
 
     const second = shopper();
@@ -380,10 +420,22 @@ describe("coupons", () => {
     await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 });
     const ask = (couponCode: string) => browser.post("/checkout/quote", { method: "razorpay", couponCode, pincode: "" });
     for (let i = 0; i < 40; i += 1) expect((await ask(c.code)).status).toBe(200);
-    const wrong = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(`GUESS${i}`)));
-    expect(wrong.every((r) => r.status === 200)).toBe(true);
-    expect((await ask("GUESS99")).status).toBe(429);
-    expect((await ask("")).status).toBe(200);
+    const min = await coupon({ minSubtotalPaise: 9_000_000 });
+    for (let i = 0; i < 31; i += 1) expect((await ask(min.code)).body.coupon.problem).toMatch(/^Add Rs/);
+    await Promise.all(Array.from({ length: 30 }, (_, i) => ask(`GUESS${i}`)));
+    // The total still comes, only without the coupon.
+    const { status, body } = await ask(c.code);
+    expect([status, body.coupon.problem, body.totals.discountPaise]).toEqual([200, "Too many wrong codes. Wait 15 minutes, then try again.", 0]);
+    expect((await ask("")).body.coupon).toBeNull();
+  });
+
+  test("closing the payment window doesn't use up a one-use code", async () => {
+    const [c, pack, { browser }] = [await coupon({ maxUses: 1, maxUsesPerEmail: 1 }), await onSale({ pricePaise: 50_000 }), await signUp()];
+    await browser.post("/cart/items", { variantId: pack.variantId, quantity: 1 });
+    expect((await order(browser, { couponCode: c.code })).body.payment.amountPaise).toBe(49_900);
+    const again = await browser.post("/checkout/quote", { method: "razorpay", couponCode: c.code, pincode: "" });
+    expect(again.body.coupon.problem).toBeNull();
+    expect((await order(browser, { couponCode: c.code, address: { city: "Aluva" } })).body.payment.amountPaise).toBe(49_900);
   });
 
   test("once per email address, a minimum, and dates", async () => {

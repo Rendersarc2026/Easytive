@@ -24,8 +24,8 @@ const stopSweeping = startSweeping(services);
 // Finish the requests in progress, then stop.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    stopSweeping();
-    server.close(() => void db.$disconnect().finally(() => process.exit(0)));
+    const swept = stopSweeping();
+    server.close(() => void swept.then(() => db.$disconnect()).finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10_000).unref();
   });
 }

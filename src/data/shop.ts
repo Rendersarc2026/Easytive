@@ -1,9 +1,14 @@
 // Products, read from the store API (server/). Cached under the "catalogue" tag:
 // every admin save calls updateTag("catalogue"), so the shop is right straight away.
+// Orders change stock without telling the site, so copies are also renewed every
+// minute, and a product's page asks for its stock itself (pack-picker.tsx).
 
 import { cacheLife, cacheTag } from "next/cache";
 import type { Product } from "@/lib/catalogue";
 import { apiUrl } from "@/lib/shop";
+
+/** Renewed in the background after a minute. Good for a day if the API is down. */
+const life = { stale: 60, revalidate: 60, expire: 86_400 };
 
 async function read<T>(path: string): Promise<T | undefined> {
   const res = await fetch(`${apiUrl(process.env)}/api/v1${path}`, { signal: AbortSignal.timeout(10_000) });
@@ -16,14 +21,14 @@ async function read<T>(path: string): Promise<T | undefined> {
 /** Everything on sale, in shop order. */
 export async function getProducts(): Promise<Product[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife(life);
   cacheTag("catalogue");
   return (await read<{ products: Product[] }>("/products"))?.products ?? [];
 }
 
 export async function getProduct(slug: string): Promise<Product | undefined> {
   "use cache";
-  cacheLife("hours");
+  cacheLife(life);
   cacheTag("catalogue");
   return (await read<{ product: Product }>(`/products/${encodeURIComponent(slug)}`))?.product;
 }

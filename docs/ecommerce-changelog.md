@@ -27,6 +27,17 @@ date, what changed, why, how it was checked, what is open.
 - A tap on "Add to bag" before the page was ready could be lost. The button now waits.
 - Analytics that had started on a public page kept running on the bag, account and order pages (since Phase 2). Those pages now load afresh without it. The order key is also taken out of the address as soon as the page opens. Checked on a build with stand-in analytics.
 
+**Fixed after the code review**
+- A bag cut down to the stock that is left can now be bought as shown.
+- A chosen or typed address stays after a refused order.
+- Closing the payment window no longer uses up a one-use coupon.
+- Paying an order that a newer one replaced is marked for refund, instead of sending the goods twice.
+- If the answer to an order gets lost, asking again finds that order. The page offers "Check my order".
+- Too many wrong coupon codes from one address stop coupons there for 15 minutes, not the total.
+- A confirmation email cut off by a restart is sent again after 10 minutes.
+- Product pages ask for today's stock, and shop pages renew every minute.
+- Also: company addresses on several lines in the PDF, codes typed with dashes, cash on delivery switched off mid-checkout, and Back after paying.
+
 **Checked**
 - API tests cover: success, failed payment, repeated webhook, forged signature, someone else's payment, wrong amount, ten shoppers after the last pack, double click, Razorpay down, late payment, coupon limits.
 - In a browser with Razorpay's test mode: paid by card and by netbanking, a declined payment, a closed window, and a cash order at phone width.
