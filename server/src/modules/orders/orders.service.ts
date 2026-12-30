@@ -60,12 +60,23 @@ export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "pe
 const PAGE = 50;
 const owed = { some: { status: "refund_due" } } satisfies Prisma.PaymentListRelationFilter;
 
+/** An order number, a phone number however it is written, or part of a name, email address or tracking number. */
+function search(q: string): Prisma.OrderWhereInput {
+  const words = q.replace(/\s+/g, " ");
+  // Taken literally: % and _ would otherwise stand for anything.
+  const contains = { contains: words.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } as const;
+  const number = /^(?:#|ET)?\s?(\d{1,9})$/i.exec(words)?.[1];
+  const phone = /^[\d\s+()-]+$/.test(words) ? words.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "") : "";
+  return { OR: [{ fullName: contains }, { email: contains }, { trackingNumber: contains }, ...(number ? [{ number: Number(number) }] : []), ...(phone.length >= 4 ? [{ phone: { contains: phone } }] : [])] };
+}
+
 /** Newest first. `before` is the number of the last order already shown. */
-export async function listOrders(db: Db, { filter, before }: { filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
+export async function listOrders(db: Db, { q, filter, before }: { q?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
   const where: Prisma.OrderWhereInput = {
     isActive: true,
     ...(filter === "refund" ? { payments: owed } : filter && { status: filter }),
     ...(before && { number: { lt: before } }),
+    ...(q && { AND: search(q) }),
   };
   const [rows, refundsDue, toPack] = await Promise.all([
     db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } } } }),

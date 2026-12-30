@@ -15,6 +15,7 @@ const contentLinks: NavLink[] = [
     ? [
         { href: "/admin/orders", label: "Orders" },
         { href: "/admin/products", label: "Products" },
+        { href: "/admin/coupons", label: "Coupons" },
         { href: "/admin/settings", label: "Shop settings" },
       ]
     : []),

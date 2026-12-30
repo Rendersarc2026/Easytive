@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useRef, type ReactNode, type SubmitEvent } from "react";
+import { startTransition, useActionState, useId, useRef, type ReactNode, type SubmitEvent } from "react";
 import { ConfirmButton, Spinner } from "@/app/admin/buttons";
 
 // Form pieces shared by the shop's admin screens.
@@ -83,7 +83,8 @@ export function Field({ id, label, hint, required, children }: { id: string; lab
 
 type Text = { name: string; label: string; value?: string | number | null; hint?: string; required?: boolean; max?: number; rows?: number; numeric?: boolean; list?: string };
 export function TextField({ name, label, value, hint, required, max, rows, numeric, list }: Text) {
-  const id = `p-${name}`;
+  // Unique on the page: Next.js keeps the last page hidden, with its own fields of the same name.
+  const id = useId();
   const shared = { id, name, defaultValue: value ?? "", required, maxLength: max, "aria-describedby": hint ? `${id}-hint` : undefined };
   return (
     <Field id={id} label={label} hint={hint} required={required}>

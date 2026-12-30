@@ -139,7 +139,7 @@ Address and PIN check; shipping rules; coupons; Razorpay with server-side signat
 
 ### Phase 4: Orders and admin *(weeks 3–4)*
 Moving orders through their states; admin search, more filters, invoices, cancel, refund; customer order history, reorder, cancellation and return requests; customers; coupons; sales overview and accountant export; staff permissions.
-**Done so far (30 December):** order states, cancel, refund, status filters, customer order history.
+**Done so far (30 December):** order states, cancel, refund, status filters, order search, coupons, customer order history.
 **Done when:** an order can be run from paid to refunded in admin, and restricted staff are blocked by the API, not only the screen.
 
 ### Phase 5: Shipping and messages *(weeks 3–4)*

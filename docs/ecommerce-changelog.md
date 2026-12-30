@@ -6,6 +6,14 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: coupons and order search (Phase 4, second part)
+
+**Added:** `/admin/coupons`: add a coupon (percentage or rupees, smallest order, largest discount, days, limits), change it, or switch it off. The list shows how often each was used and what it gave away; cancelled and unpaid orders don't count. A code can't be reused. Orders can be searched by number, name, email, phone or tracking number, together with the status filters.
+
+**Fixed:** the home page showed "1 Insight" in development. Product data may now be reused by a visitor's browser for 5 minutes, not 1, which Next.js needs to show a page at once. The product page still asks for live stock, and checkout still checks the total. Admin fields side by side now stack on a phone.
+
+**Checked:** 209 API tests (4 new), 32 site tests (4 new), lint, typechecks, build with the shop off, and a browser run of both screens and of every public page for the warning.
+
 ## 30 December 2026: order statuses, cancelling and refunds (Phase 4, first part)
 
 **Added:** on an order's admin page, staff can mark it packed, shipped (courier and tracking number) and delivered, go back one step, or cancel it with a reason. Cancelling puts the stock back, frees the coupon and refunds an online payment through Razorpay. A refund that can't be sent stays due, with a button to try again. Cash on delivery asks whether the cash was received. The history shows who did each step. Customers see the status and tracking number on their order page and in their account.

@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { listCoupons, type Coupon } from "@/data/shop-admin";
+import { requireUser } from "@/lib/auth";
+import { formatPaise } from "@/lib/catalogue";
+import { couponState } from "@/lib/coupon-form";
+import { SHOP_ENABLED } from "@/lib/shop";
+
+export const metadata: Metadata = { title: "Coupons" };
+
+const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+function discount({ kind, value, minSubtotalPaise, maxDiscountPaise }: Coupon): string {
+  const off = kind === "percent" ? `${value}% off` : `${formatPaise(value)} off`;
+  return `${off}${maxDiscountPaise ? `, up to ${formatPaise(maxDiscountPaise)}` : ""}${minSubtotalPaise ? `, on orders from ${formatPaise(minSubtotalPaise)}` : ""}`;
+}
+function days({ startsAt, endsAt }: Coupon): string {
+  const from = startsAt && day.format(new Date(startsAt));
+  // Stored as the start of the day after.
+  const until = endsAt && day.format(new Date(Date.parse(endsAt) - 1));
+  if (from && until) return `${from} to ${until}`;
+  return from ? `From ${from}` : until ? `Until ${until}` : "Always";
+}
+
+export default async function CouponsPage() {
+  await requireUser();
+  if (!SHOP_ENABLED) notFound();
+  const coupons = await listCoupons();
+  const now = new Date().getTime();
+  return (
+    <>
+      <header className="bp-head">
+        <h1>Coupons</h1>
+        <Link className="a-btn small" href="/admin/coupons/new" prefetch={false}>
+          Add coupon
+        </Link>
+      </header>
+      {coupons.length === 0 ? (
+        <div className="bp-empty">
+          <h2>No coupons yet</h2>
+          <p>Add one, and customers can type its code at checkout.</p>
+        </div>
+      ) : (
+        <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Coupons table">
+          <table className="pa-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Discount</th>
+                <th scope="col">Days</th>
+                <th scope="col">Used</th>
+                <th scope="col">Given</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {coupons.map((c) => (
+                <tr key={c.id}>
+                  <th scope="row">
+                    <Link href={`/admin/coupons/${c.id}`} prefetch={false}>
+                      {c.code}
+                    </Link>
+                  </th>
+                  <td>{discount(c)}</td>
+                  <td>{days(c)}</td>
+                  <td>
+                    {c.uses}
+                    {c.maxUses !== null && ` of ${c.maxUses}`}
+                  </td>
+                  <td className="pa-num">{formatPaise(c.givenPaise)}</td>
+                  <td>{couponState(c, now)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { clientIp } from "@/lib/rate-limit";
 import { ADMIN_COOKIE } from "@/lib/session";
 import { apiUrl } from "@/lib/shop";
+import type { CouponBody } from "@/lib/coupon-form";
 import type { ProductBody } from "@/lib/product-form";
 import type { Settings } from "@/lib/settings-form";
 import type { Order } from "@/lib/shop-client";
@@ -99,6 +100,13 @@ export type OrderStep = { action: string; from: string; courier?: string; tracki
 export const stepOrder = (id: string, step: OrderStep) => call<object>("POST", `/orders/${encodeURIComponent(id)}/step`, step, REFUND_WAIT_MS);
 export const refundOrder = (id: string) => call<object>("POST", `/orders/${encodeURIComponent(id)}/refund`, {}, REFUND_WAIT_MS);
 export const getInvoice = (id: string): Promise<Response | null> => request("GET", `/orders/${encodeURIComponent(id)}/invoice.pdf`).catch(orNull);
+
+// ---- Coupons -------------------------------------------------------------------------
+
+export type Coupon = CouponBody & { id: string; code: string; uses: number; givenPaise: number };
+export const listCoupons = async () => (await call<{ coupons: Coupon[] }>("GET", "/coupons")).coupons;
+export const createCoupon = (body: CouponBody & { code: string }) => call<object>("POST", "/coupons", body);
+export const updateCoupon = (id: string, body: CouponBody) => call<object>("PUT", `/coupons/${encodeURIComponent(id)}`, body);
 
 // ---- Settings ------------------------------------------------------------------------
 

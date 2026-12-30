@@ -12,6 +12,7 @@ import { readShopper, shopCookies } from "./middleware/shopper.js";
 import { accountRoutes, authRoutes } from "./modules/accounts/accounts.routes.js";
 import { addressRoutes } from "./modules/addresses/addresses.js";
 import { cartRoutes } from "./modules/cart/cart.routes.js";
+import { adminCouponRoutes } from "./modules/checkout/coupons.admin.js";
 import { checkoutRoutes, orderRoutes, webhookRoutes, type StoreServices } from "./modules/checkout/checkout.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { meRoutes } from "./modules/me/me.js";
@@ -56,7 +57,7 @@ export function createApp(env: Env, services: StoreServices): Express {
 
   app.use("/api/v1/health", healthRoutes(db));
   app.use("/api/v1/products", productRoutes(db));
-  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services));
+  app.use("/api/v1/admin", requireAdmin(db), adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db));
 
   // Everything below acts for whoever the shop's cookies say is visiting.
   const cookies = shopCookies(env.NODE_ENV === "production");

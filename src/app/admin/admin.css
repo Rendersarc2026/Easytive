@@ -929,8 +929,9 @@ html:has(.a-shell[data-menu="open"]) {
     padding: 16px;
   }
   .a-grid3,
-  .a-grid2 {
-    grid-template-columns: 1fr;
+  .a-grid2,
+  .a-grid2.even {
+    grid-template-columns: minmax(0, 1fr);
   }
   .a-photofield {
     flex-direction: column;
@@ -1728,4 +1729,16 @@ html:has(.a-shell[data-menu="open"]) {
 
 .pa-alert .a-form {
   margin-top: 10px;
+}
+
+.pa-find {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) auto;
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.pa-find .a-label {
+  grid-column: 1 / -1;
 }
