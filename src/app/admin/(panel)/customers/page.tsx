@@ -5,6 +5,7 @@ import { listCustomers } from "@/data/shop-admin";
 import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { askedPage, Pager } from "../pager";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -15,9 +16,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
   if (!SHOP_ENABLED) notFound();
   const asked = await searchParams;
   const q = String(asked.q ?? "").trim().slice(0, 100);
-  const page = /^[1-9]\d{0,3}$/.test(String(asked.page)) ? Number(asked.page) : 1;
-  const { customers, more } = await listCustomers({ q, page: String(page) });
-  const link = (n: number) => `/admin/customers?${new URLSearchParams({ ...(q && { q }), page: String(n) })}`;
+  const { customers, ...page } = await listCustomers({ q, page: askedPage(asked.page) });
   return (
     <>
       <header className="bp-head">
@@ -75,21 +74,8 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
           </table>
         </div>
       )}
+      <Pager of="customers" {...page} link={(n) => `/admin/customers?${new URLSearchParams({ ...(q && { q }), page: String(n) })}`} />
       <p className="a-cardhint">Cancelled and returned orders are not counted.</p>
-      {(page > 1 || more) && (
-        <p className="a-actions">
-          {page > 1 && (
-            <Link className="a-btn small ghost" href={link(page - 1)} prefetch={false}>
-              Previous
-            </Link>
-          )}
-          {more && (
-            <Link className="a-btn small ghost" href={link(page + 1)} prefetch={false}>
-              Next
-            </Link>
-          )}
-        </p>
-      )}
     </>
   );
 }

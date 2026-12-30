@@ -6,6 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { presets, readPeriod } from "@/lib/sales-period";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { askedPage, Pager } from "../pager";
 
 export const metadata: Metadata = { title: "Sales" };
 
@@ -18,7 +19,8 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
   const asked = await searchParams;
   const now = new Date().getTime();
   const { from, to, problem } = readPeriod(asked.from, asked.to, now);
-  const s = await getSales({ from, to });
+  const s = await getSales({ from, to, productsPage: askedPage(asked.products), daysPage: askedPage(asked.days) });
+  const at = (pages: { products?: number; days?: number }) => `/admin/sales?${new URLSearchParams({ from, to, products: String(pages.products ?? s.products.page), days: String(pages.days ?? s.days.page) })}`;
   const facts = [
     ["Sales", formatPaise(s.salesPaise)],
     ["Orders", String(s.orders)],
@@ -97,7 +99,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                     </tr>
                   </thead>
                   <tbody>
-                    {s.products.map((p, i) => (
+                    {s.products.rows.map((p, i) => (
                       <tr key={i}>
                         <th scope="row">
                           {p.name}, {p.packName}
@@ -109,6 +111,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                   </tbody>
                 </table>
               </div>
+              <Pager of="products" {...s.products} link={(n) => at({ products: n })} stay />
             </div>
             <div className="a-card">
               <h2>By day</h2>
@@ -122,7 +125,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                     </tr>
                   </thead>
                   <tbody>
-                    {s.days.map((d) => (
+                    {s.days.rows.map((d) => (
                       <tr key={d.day}>
                         <th scope="row">{show(d.day)}</th>
                         <td>{d.orders}</td>
@@ -132,6 +135,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                   </tbody>
                 </table>
               </div>
+              <Pager of="days" {...s.days} link={(n) => at({ days: n })} stay />
             </div>
           </>
         )}

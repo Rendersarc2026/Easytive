@@ -25,7 +25,7 @@ describe("coupons in the admin", () => {
     expect(coupon).toMatchObject({ code: body.code, value: 10, uses: 0, givenPaise: 0 });
     const { send } = await buy(body.code);
     const { id } = (await send().expect(201)).body.order;
-    const find = async () => (await api.get("/coupons").expect(200)).body.coupons.find((c: { id: string }) => c.id === coupon.id);
+    const find = async () => (await api.get(`/coupons/${coupon.id}`).expect(200)).body.coupon;
     expect(await find()).toMatchObject({ uses: 0 });
     await db.order.update({ where: { id }, data: { status: "confirmed", confirmedAt: new Date() } });
     expect(await find()).toMatchObject({ uses: 1, givenPaise: 5_000 });
@@ -33,6 +33,17 @@ describe("coupons in the admin", () => {
     await api.put(`/coupons/${coupon.id}`, { ...body, code: undefined, isActive: false }).expect(200);
     expect((await buy(body.code)).quote.coupon.problem).toBe("That code isn’t valid.");
     expect(await find()).toMatchObject({ isActive: false, uses: 1 });
+  });
+
+  test("are listed a page at a time", async () => {
+    await db.coupon.createMany({ data: Array.from({ length: 21 }, () => input({ isActive: false })) as never });
+    const list = async (page: number) => (await api.get(`/coupons?page=${page}`).expect(200)).body;
+    const [first, second] = [await list(1), await list(2)];
+    expect([first.coupons.length, first.page, second.page]).toEqual([20, 1, 2]);
+    expect(second.coupons.length).toBeGreaterThan(0);
+    expect(first.total).toBeGreaterThan(20);
+    await api.get("/coupons?page=x").expect(400);
+    await api.get(`/coupons/${crypto.randomUUID()}`).expect(404);
   });
 
   test("a code is used once, whatever became of the first; bad values are refused by field", async () => {

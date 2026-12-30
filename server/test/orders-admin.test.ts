@@ -173,10 +173,21 @@ describe("invoices", () => {
 });
 
 test("the order list goes back page by page, newest first", async () => {
-  const { orders, next } = (await api.get("/orders").expect(200)).body;
-  const numbers = orders.map((o: { number: string }) => Number(o.number.slice(2)));
-  expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
-  if (next) expect((await api.get(`/orders?before=${next}`)).body.orders[0].number).not.toBe(orders.at(-1).number);
+  // More than a page, whatever ran before this. They belong to one made-up customer.
+  const email = `pages-${crypto.randomUUID()}@test.local`;
+  const { pack } = await buyWithCash();
+  const like = await db.order.findFirstOrThrow({ where: { items: { some: { variantId: pack.variantId } } } });
+  for (let i = 0; i < 21; i += 1) {
+    const rest = { ...like, id: undefined, number: undefined };
+    await db.order.create({ data: { ...rest, email } as never });
+  }
+  const list = async (page: number | string) => (await api.get(`/orders?${new URLSearchParams({ customer: email, page: String(page) })}`).expect(200)).body;
+  const [first, second, past] = [await list(1), await list(2), await list(99)];
+  expect([first.orders.length, second.orders.length, first.pages, first.total]).toEqual([20, 1, 2, 21]);
+  expect(past).toEqual(second);
+  const numbers = [...first.orders, ...second.orders].map((o: { number: string }) => Number(o.number.slice(2)));
+  expect(numbers).toEqual([...new Set(numbers)].sort((a, b) => b - a));
+  await api.get("/orders?page=0").expect(400);
   await api.get("/orders?filter=nope").expect(400);
   await api.get(`/orders/${crypto.randomUUID()}`).expect(404);
 });

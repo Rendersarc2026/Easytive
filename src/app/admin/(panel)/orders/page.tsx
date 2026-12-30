@@ -5,6 +5,7 @@ import { listOrders } from "@/data/shop-admin";
 import { requireUser } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { askedPage, Pager } from "../pager";
 import { paymentLabel, STATUSES, when } from "./labels";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -28,11 +29,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   if (!SHOP_ENABLED) notFound();
   const asked = await searchParams;
   const filter = FILTERS.find(([value]) => value === asked.filter)?.[0] ?? "";
-  const before = /^\d{1,9}$/.test(String(asked.before)) ? String(asked.before) : "";
   const q = String(asked.q ?? "").trim().slice(0, 100);
   const customer = String(asked.customer ?? "").trim().slice(0, 254);
   const kept = { ...(customer && { customer }), ...(q && { q }), ...(filter && { filter }) };
-  const { orders, refundsDue, requestsOpen, next } = await listOrders({ ...kept, ...(before && { before }) });
+  const { orders, refundsDue, requestsOpen, page, pages, total } = await listOrders({ ...kept, page: askedPage(asked.page) });
   const link = (query: Record<string, string>) => `/admin/orders${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   return (
     <>
@@ -135,13 +135,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </table>
         </div>
       )}
-      {next && (
-        <p>
-          <Link className="a-btn small ghost" href={link({ ...kept, before: String(next) })} prefetch={false}>
-            Older orders
-          </Link>
-        </p>
-      )}
+      <Pager of="orders" page={page} pages={pages} total={total} link={(n) => link({ ...kept, page: String(n) })} />
     </>
   );
 }

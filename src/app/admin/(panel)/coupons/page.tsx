@@ -6,6 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { couponState } from "@/lib/coupon-form";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { askedPage, Pager } from "../pager";
 
 export const metadata: Metadata = { title: "Coupons" };
 
@@ -23,10 +24,10 @@ function days({ startsAt, endsAt }: Coupon): string {
   return from ? `From ${from}` : until ? `Until ${until}` : "Always";
 }
 
-export default async function CouponsPage() {
+export default async function CouponsPage({ searchParams }: PageProps<"/admin/coupons">) {
   await requireOwner();
   if (!SHOP_ENABLED) notFound();
-  const coupons = await listCoupons();
+  const { coupons, ...page } = await listCoupons(askedPage((await searchParams).page));
   const now = new Date().getTime();
   return (
     <>
@@ -76,6 +77,7 @@ export default async function CouponsPage() {
           </table>
         </div>
       )}
+      <Pager of="coupons" {...page} link={(n) => `/admin/coupons?page=${n}`} />
     </>
   );
 }

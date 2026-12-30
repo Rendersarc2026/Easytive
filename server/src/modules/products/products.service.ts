@@ -1,6 +1,7 @@
 import type { Db } from "../../db.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
+import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
 import type { ProductBody, STOCK_REASONS } from "./products.schema.js";
 
 type Tx = Prisma.TransactionClient;
@@ -61,7 +62,26 @@ export async function getPublic(db: Db, slug: string) {
 
 // ---- Admin ---------------------------------------------------------------------
 
-export const listAll = (db: Db) => db.product.findMany({ where: { isActive: true }, include: parts, orderBy: order });
+/** How many low packs are named. The rest are only counted. */
+const NAMED = 10;
+
+/** One page of products, with what the whole range needs: how many show in the shop, and packs running out, emptiest first. */
+export async function listPage(db: Db, asked: number) {
+  const low = { isActive: true, product: { isActive: true }, stock: { lte: db.productVariant.fields.lowStockAt } } satisfies Prisma.ProductVariantWhereInput;
+  const [total, showing, lowTotal, lowPacks] = await Promise.all([
+    db.product.count({ where: { isActive: true } }),
+    db.product.count({ where: live }),
+    db.productVariant.count({ where: low }),
+    db.productVariant.findMany({ where: low, orderBy: [{ stock: "asc" }, { id: "asc" }], take: NAMED, select: { name: true, stock: true, product: { select: { name: true } } } }),
+  ]);
+  const page = pageOf(total, asked);
+  const products = await db.product.findMany({ where: { isActive: true }, include: parts, orderBy: order, skip: skipped(page), take: PAGE_SIZE });
+  return { products, ...page, showing, lowTotal, low: lowPacks.map((v) => ({ product: v.product.name, pack: v.name, stock: v.stock })) };
+}
+
+/** The names in use, to suggest while typing one. */
+export const categoryNames = async (db: Db) =>
+  (await db.category.findMany({ where: { products: { some: { isActive: true } } }, orderBy: { name: "asc" }, select: { name: true } })).map((c) => c.name);
 
 export async function getOne(db: Db | Tx, id: string): Promise<ProductRow> {
   const product = await db.product.findFirst({ where: { id, isActive: true }, include: parts });
@@ -174,15 +194,17 @@ export async function changeStock(db: Db, variantId: string, { delta, reason, no
 
 type Movement = { id: string; pack: string; delta: number; stockAfter: number; reason: string; note: string; createdAt: Date; by: string | null };
 
-/** The latest stock changes to a product's packs, deleted packs included. */
-export async function listStockChanges(db: Db, productId: string): Promise<Movement[]> {
+/** Stock changes to a product's packs, deleted packs included, latest first, a page at a time. */
+export async function listStockChanges(db: Db, productId: string, asked: number) {
   await getOne(db, productId);
-  return db.$queryRaw<Movement[]>`
+  const page = pageOf(await db.stockMovement.count({ where: { isActive: true, variant: { productId } } }), asked);
+  const movements = await db.$queryRaw<Movement[]>`
     select m.id::text, v.name as pack, m.delta, m.stock_after as "stockAfter", m.reason, m.note, m.created_at as "createdAt", u.email as by
     from shop.stock_movement m
     join shop.product_variant v on v.id = m.variant_id
     left join easytive.admin_users u on u.id = m.actor_id
     where v.product_id = ${productId}::uuid and m.is_active
     order by m.created_at desc, m.id desc
-    limit 50`;
+    limit ${PAGE_SIZE} offset ${skipped(page)}`;
+  return { movements, ...page };
 }

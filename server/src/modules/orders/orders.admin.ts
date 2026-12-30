@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { adminId } from "../../middleware/admin-session.js";
 import { ApiError } from "../../middleware/errors.js";
-import { endpoint } from "../../middleware/validate.js";
+import { endpoint, pageNumber } from "../../middleware/validate.js";
 import type { StoreServices } from "../checkout/checkout.routes.js";
 import { invoicePdf } from "../invoices/pdf.js";
 import { idParams } from "../products/products.schema.js";
@@ -11,7 +11,7 @@ import { adminOrder, listOrders, ORDER_FILTERS } from "./orders.service.js";
 import { answerBody, answerRequest } from "./requests.js";
 import { sendRefunds, stepBody, takeStep } from "./steps.js";
 
-const listQuery = z.object({ q: z.string().trim().max(100).optional(), customer: z.string().trim().toLowerCase().max(254).optional(), filter: z.enum(ORDER_FILTERS).optional(), before: z.coerce.number().int().positive().max(2_000_000_000).optional() });
+const listQuery = z.object({ q: z.string().trim().max(100).optional(), customer: z.string().trim().toLowerCase().max(254).optional(), filter: z.enum(ORDER_FILTERS).optional(), page: pageNumber });
 
 /** Mounted behind requireAdmin. */
 export function adminOrderRoutes(services: StoreServices): Router {

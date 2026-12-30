@@ -6,6 +6,13 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: pages in the admin tables
+
+- Orders, Customers, Products, Coupons, both Sales tables and each product's stock changes show 20 rows a page, with numbered links. The database picks the rows: the API answers `?page=` with one page plus `page`, `pages` and `total`. A page past the end gives the last one.
+- `GET /admin/sales` takes `productsPage` and `daysPage`; `days` and `products` are now `{ rows, page, pages, total }`. New: `GET /admin/coupons/:id`, `GET /admin/categories`. `GET /admin/orders` no longer takes `before`.
+- The product list also returns the ten emptiest packs and how many are low in all, so the dashboard no longer loads every product. Stock changes are no longer cut off at 50.
+- Not paged: the Journal (loads more from the server while scrolling), the Staff list, and the tables inside one order.
+
 ## 30 December 2026: shop search and sort without a button
 
 - The "Show" button is gone. Search applies 0.3 seconds after typing stops (a debounce) or on Enter; sort and category apply at once. The list is filtered in the browser, and the address still holds the filters, so links and Back work.

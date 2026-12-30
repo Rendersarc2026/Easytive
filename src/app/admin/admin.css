@@ -1731,6 +1731,33 @@ html:has(.a-shell[data-menu="open"]) {
   margin-top: 10px;
 }
 
+.pa-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+.pa-pager p {
+  margin: 0;
+  color: #7a7168;
+}
+
+.pa-pager nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pa-pager [aria-current] {
+  background: #22201e;
+  color: #fff;
+}
+
 .pa-find {
   display: grid;
   grid-template-columns: minmax(0, 24rem) auto;

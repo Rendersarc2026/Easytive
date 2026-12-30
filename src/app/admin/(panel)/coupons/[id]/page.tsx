@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listCoupons } from "@/data/shop-admin";
+import { getCoupon } from "@/data/shop-admin";
 import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
@@ -12,8 +12,7 @@ export const metadata: Metadata = { title: "Coupon" };
 export default async function CouponPage({ params }: PageProps<"/admin/coupons/[id]">) {
   await requireOwner();
   if (!SHOP_ENABLED) notFound();
-  const { id } = await params;
-  const coupon = (await listCoupons()).find((c) => c.id === id);
+  const coupon = await getCoupon((await params).id);
   if (!coupon) notFound();
   return (
     <>

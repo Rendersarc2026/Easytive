@@ -11,6 +11,7 @@ import type { CouponBody } from "@/lib/coupon-form";
 import type { ProductBody } from "@/lib/product-form";
 import type { Settings } from "@/lib/settings-form";
 import type { Order } from "@/lib/shop-client";
+import type { Page } from "../../server/src/shared/pages";
 
 export type AdminVariant = { id: string; sku: string; name: string; pricePaise: number; mrpPaise: number; weightGrams: number | null; stock: number; lowStockAt: number };
 export type AdminProduct = Omit<ProductBody, "variants" | "category"> & {
@@ -61,7 +62,10 @@ const orNull = (err: unknown): null => {
   throw err;
 };
 
-export const listProducts = async () => (await call<{ products: AdminProduct[] }>("GET", "/products")).products;
+/** One page of products. `low` names the emptiest packs at or below their low-stock level; `lowTotal` counts them all. */
+export type ProductPage = { products: AdminProduct[]; showing: number; lowTotal: number; low: { product: string; pack: string; stock: number }[] } & Page;
+export const listProducts = (page = "1") => call<ProductPage>("GET", `/products?${new URLSearchParams({ page })}`);
+export const listCategories = async () => (await call<{ categories: string[] }>("GET", "/categories")).categories;
 
 export const getAdminProduct = (id: string): Promise<AdminProduct | null> =>
   call<{ product: AdminProduct }>("GET", `/products/${encodeURIComponent(id)}`).then((res) => res.product, orNull);
@@ -74,13 +78,7 @@ export const deleteProductImage = (id: string) => call<void>("DELETE", `/images/
 export const changeStock = (variantId: string, change: { delta: number; reason: string; note: string }) => call<{ stock: number }>("POST", `/variants/${variantId}/stock`, change);
 
 export type StockChange = { id: string; pack: string; delta: number; stockAfter: number; reason: string; note: string; createdAt: string; by: string | null };
-export const listStockChanges = async (productId: string) => (await call<{ movements: StockChange[] }>("GET", `/products/${productId}/stock`)).movements;
-
-/** Packs at or below their low-stock level, emptiest first. */
-export const stockAlerts = (products: AdminProduct[]) =>
-  products
-    .flatMap((p) => p.variants.filter((v) => v.stock <= v.lowStockAt).map((v) => ({ product: p.name, pack: v.name, stock: v.stock })))
-    .sort((a, b) => a.stock - b.stock);
+export const listStockChanges = (productId: string, page: string) => call<{ movements: StockChange[] } & Page>("GET", `/products/${productId}/stock?${new URLSearchParams({ page })}`);
 
 // ---- Orders --------------------------------------------------------------------------
 
@@ -92,7 +90,7 @@ export type AdminOrder = Order & {
   payments: { id: string; status: string; method: string; amountPaise: number; providerOrderId: string | null; providerPaymentId: string | null; refundId: string }[];
 };
 
-export const listOrders = (query: Record<string, string>) => call<{ orders: OrderRow[]; refundsDue: number; toPack: number; requestsOpen: number; next: number | null }>("GET", `/orders?${new URLSearchParams(query)}`);
+export const listOrders = (query: Record<string, string>) => call<{ orders: OrderRow[]; refundsDue: number; toPack: number; requestsOpen: number } & Page>("GET", `/orders?${new URLSearchParams(query)}`);
 export const getOrder = (id: string): Promise<AdminOrder | null> => call<{ order: AdminOrder }>("GET", `/orders/${encodeURIComponent(id)}`).then((res) => res.order, orNull);
 /** Both may wait for Razorpay, which can take a while to answer. */
 const REFUND_WAIT_MS = 45_000;
@@ -105,7 +103,7 @@ export const getInvoice = (id: string): Promise<Response | null> => request("GET
 // ---- Customers and sales --------------------------------------------------------------
 
 export type CustomerRow = { email: string; name: string; hasAccount: boolean; orders: number; spentPaise: number; lastOrderAt: string | null };
-export type CustomerPage = { customers: CustomerRow[]; more: boolean };
+export type CustomerPage = { customers: CustomerRow[] } & Page;
 export function listCustomers(query: { q: string; page: string }): Promise<CustomerPage> {
   return call<CustomerPage>("GET", `/customers?${new URLSearchParams(query)}`);
 }
@@ -122,17 +120,18 @@ export type Sales = Period & {
   cashDuePaise: number;
   cancelledOrders: number;
   cancelledPaise: number;
-  days: { day: string; orders: number; paise: number }[];
-  products: { name: string; packName: string; quantity: number; paise: number }[];
+  days: { rows: { day: string; orders: number; paise: number }[] } & Page;
+  products: { rows: { name: string; packName: string; quantity: number; paise: number }[] } & Page;
 };
-export const getSales = async (period: Period) => (await call<{ sales: Sales }>("GET", `/sales?${new URLSearchParams(period)}`)).sales;
+export const getSales = async (query: Period & { productsPage: string; daysPage: string }) => (await call<{ sales: Sales }>("GET", `/sales?${new URLSearchParams(query)}`)).sales;
 /** Null when the period makes no sense. */
 export const getSalesFile = (period: Period): Promise<Response | null> => request("GET", `/sales.csv?${new URLSearchParams(period)}`, undefined, 60_000).catch(orNull);
 
 // ---- Coupons -------------------------------------------------------------------------
 
 export type Coupon = CouponBody & { id: string; code: string; uses: number; givenPaise: number };
-export const listCoupons = async () => (await call<{ coupons: Coupon[] }>("GET", "/coupons")).coupons;
+export const listCoupons = (page: string) => call<{ coupons: Coupon[] } & Page>("GET", `/coupons?${new URLSearchParams({ page })}`);
+export const getCoupon = (id: string): Promise<Coupon | null> => call<{ coupon: Coupon }>("GET", `/coupons/${encodeURIComponent(id)}`).then((res) => res.coupon, orNull);
 export const createCoupon = (body: CouponBody & { code: string }) => call<object>("POST", "/coupons", body);
 export const updateCoupon = (id: string, body: CouponBody) => call<object>("PUT", `/coupons/${encodeURIComponent(id)}`, body);
 

@@ -1,41 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listProducts, stockAlerts } from "@/data/shop-admin";
+import { listProducts } from "@/data/shop-admin";
 import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { askedPage, Pager } from "../pager";
 import { StockCount } from "./product-form";
 
 export const metadata: Metadata = { title: "Products" };
 
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: PageProps<"/admin/products">) {
   await requireOwner();
   if (!SHOP_ENABLED) notFound();
-  const products = await listProducts();
-  const alerts = stockAlerts(products);
+  const { products, showing, low, lowTotal, ...page } = await listProducts(askedPage((await searchParams).page));
   return (
     <>
       <header className="bp-head">
         <div>
           <h1>Products</h1>
           <p className="bp-count">
-            {products.filter((p) => p.isLive).length} of {products.length} showing in the <a href="/shop" target="_blank" rel="noreferrer">shop</a>
+            {showing} of {page.total} showing in the <a href="/shop" target="_blank" rel="noreferrer">shop</a>
           </p>
         </div>
         <Link className="a-btn small" href="/admin/products/new" prefetch={false}>
           Add product
         </Link>
       </header>
-      {alerts.length > 0 && (
+      {low.length > 0 && (
         <div className="pa-alert">
           <strong>Restock soon</strong>
           <ul>
-            {alerts.map((a) => (
+            {low.map((a) => (
               <li key={`${a.product} ${a.pack}`}>
                 {a.product}, {a.pack}: {a.stock === 0 ? "sold out" : `${a.stock} left`}
               </li>
             ))}
+            {lowTotal > low.length && <li>And {lowTotal - low.length} more</li>}
           </ul>
         </div>
       )}
@@ -81,6 +82,7 @@ export default async function ProductsPage() {
           </table>
         </div>
       )}
+      <Pager of="products" {...page} link={(n) => `/admin/products?page=${n}`} />
     </>
   );
 }

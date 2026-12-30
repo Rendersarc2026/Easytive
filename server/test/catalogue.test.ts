@@ -194,9 +194,35 @@ describe("stock history", () => {
     expect(Date.parse(body.movements[0].createdAt)).toBeGreaterThan(Date.now() - 60_000);
   });
 
+  test("comes a page at a time", async () => {
+    const { token } = await adminSession();
+    const product = (await admin(token).post("/products", productInput())).body.product;
+    await db.stockMovement.createMany({ data: Array.from({ length: 21 }, (_, n) => ({ variantId: product.variants[0].id, delta: 1, stockAfter: n + 1, reason: "received" })) });
+    const list = async (page: number) => (await admin(token).get(`/products/${product.id}/stock?page=${page}`).expect(200)).body;
+    const [first, second] = [await list(1), await list(2)];
+    expect([first.movements.length, second.movements.length, first.total]).toEqual([20, 1, 21]);
+    expect(new Set([...first.movements, ...second.movements].map((m: { id: string }) => m.id)).size).toBe(21);
+  });
+
   test("is for admins only, and 404 for an unknown product", async () => {
     const { token } = await adminSession();
     await admin("A".repeat(43)).get(`/products/${crypto.randomUUID()}/stock`).expect(401);
     await admin(token).get(`/products/${crypto.randomUUID()}/stock`).expect(404);
   });
+});
+
+test("the admin's products come a page at a time, with the packs running out", async () => {
+  const api = admin((await adminSession()).token);
+  const category = unique("Category");
+  // New packs start with no stock.
+  await Promise.all(Array.from({ length: 21 }, () => api.post("/products", productInput({ category })).expect(201)));
+  const { products, ...rest } = (await api.get("/products").expect(200)).body;
+  expect(products.length).toBe(20);
+  expect(rest).toMatchObject({ page: 1, pages: Math.ceil(rest.total / 20) });
+  expect(rest.showing).toBeLessThanOrEqual(rest.total);
+  expect(rest.low.length).toBe(10);
+  expect(rest.low[0].stock).toBe(0);
+  expect(rest.lowTotal).toBeGreaterThanOrEqual(21);
+  expect((await api.get("/products?page=99999").expect(200)).body.products.length).toBeGreaterThan(0);
+  expect((await api.get("/categories").expect(200)).body.categories.filter((c: string) => c === category)).toEqual([category]);
 });

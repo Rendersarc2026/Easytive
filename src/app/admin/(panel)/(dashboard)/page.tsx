@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPostCounts, lastBlogEdit } from "@/data/blog";
-import { listOrders, listProducts, stockAlerts } from "@/data/shop-admin";
+import { listOrders, listProducts } from "@/data/shop-admin";
 import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
 
@@ -12,8 +12,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sh
 export default async function DashboardPage() {
   const user = await requireOwner();
   const [counts, blogEdit] = await Promise.all([getPostCounts(), lastBlogEdit()]);
-  const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({})]) : [[], null];
-  const alerts = stockAlerts(products);
+  const [products, orders] = SHOP_ENABLED ? await Promise.all([listProducts(), listOrders({})]) : [null, null];
 
   const tiles = [
     {
@@ -23,7 +22,7 @@ export default async function DashboardPage() {
       line: blogEdit ? `Last edited ${when(blogEdit.at)}${blogEdit.email ? ` by ${blogEdit.email}` : ""}` : "No posts yet",
       view: "/journal",
     },
-    ...(orders
+    ...(orders && products
       ? [
           {
             href: "/admin/orders",
@@ -34,8 +33,8 @@ export default async function DashboardPage() {
           {
             href: "/admin/products",
             title: "Products",
-            stat: `${products.length} ${products.length === 1 ? "product" : "products"}`,
-            line: alerts.length ? `Restock: ${alerts.map((a) => `${a.product} (${a.stock} left)`).join(", ")}` : "Stock is fine",
+            stat: `${products.total} ${products.total === 1 ? "product" : "products"}`,
+            line: products.lowTotal ? `Restock: ${products.low.map((a) => `${a.product} (${a.stock} left)`).join(", ")}${products.lowTotal > products.low.length ? `, and ${products.lowTotal - products.low.length} more` : ""}` : "Stock is fine",
             view: "/shop",
           },
         ]

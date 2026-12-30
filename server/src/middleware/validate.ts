@@ -34,3 +34,7 @@ export function endpoint<S extends Schemas>(
     await handler(input as Input<S>, req, res);
   };
 }
+
+/** The page of a list, from 1. */
+export const pageNumber = z.coerce.number().int().min(1).max(100_000).default(1);
+export const pageQuery = z.object({ page: pageNumber });

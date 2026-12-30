@@ -40,10 +40,15 @@ describe("customers", () => {
     expect((await api.get(`/orders?${new URLSearchParams({ customer: guest.email.slice(1) })}`)).body.orders).toEqual([]);
   });
 
-  test("comes in pages", async () => {
-    const { customers, more } = (await api.get("/customers?page=1").expect(200)).body;
-    expect(customers.length).toBeLessThanOrEqual(50);
-    expect(typeof more).toBe("boolean");
+  test("comes in pages, with none missed or shown twice", async () => {
+    const name = unique("Pages");
+    await db.customer.createMany({ data: Array.from({ length: 21 }, () => ({ email: newEmail(), name, passwordHash: "x" })) });
+    const list = async (page: number) => (await api.get(`/customers?${new URLSearchParams({ q: name, page: String(page) })}`).expect(200)).body;
+    const [first, second, past] = [await list(1), await list(2), await list(99_999)];
+    expect([first.customers.length, second.customers.length, first.pages, first.total]).toEqual([20, 1, 2, 21]);
+    expect(past).toEqual(second);
+    expect(new Set([...first.customers, ...second.customers].map((c: { email: string }) => c.email)).size).toBe(21);
+    expect(await list(1)).toMatchObject({ page: 1 });
     await api.get("/customers?page=0").expect(400);
   });
 });
@@ -57,9 +62,26 @@ describe("sales", () => {
     await api.post(`/orders/${cancelled.id}/step`, { action: "cancel", from: "confirmed", reason: "Test" }).expect(200);
     const { sales } = (await api.get(`/sales?from=${day}&to=${day}`).expect(200)).body;
     expect(sales).toMatchObject({ orders: 2, salesPaise: 84_900 + 44_900, shippingPaise: 9_800, onlinePaise: 129_800, cashPaise: 0, cancelledOrders: 1, cancelledPaise: 44_900 });
-    expect(sales.days).toEqual([{ day, orders: 2, paise: 129_800 }]);
-    const goods = sales.products.reduce((sum: number, p: { paise: number }) => sum + p.paise, 0);
+    expect(sales.days).toEqual({ rows: [{ day, orders: 2, paise: 129_800 }], page: 1, pages: 1, total: 1 });
+    const goods = sales.products.rows.reduce((sum: number, p: { paise: number }) => sum + p.paise, 0);
     expect(goods + sales.shippingPaise + sales.cashFeePaise).toBe(sales.salesPaise);
+  });
+
+  test("days and products each have their own pages", async () => {
+    const { id } = await paid();
+    const like = { ...(await db.order.findUniqueOrThrow({ where: { id } })), id: undefined, number: undefined };
+    // Long before the days the other tests use.
+    const first = Date.UTC(1900, 0, 1 + randomInt(20_000));
+    const day = (n: number) => new Date(first + n * 86_400_000).toISOString().slice(0, 10);
+    const made: string[] = [];
+    for (let n = 0; n < 21; n += 1) made.push((await db.order.create({ data: { ...like, confirmedAt: new Date(`${day(n)}T10:00:00+05:30`) } as never })).id);
+    const get = async (more: string) => (await api.get(`/sales?from=${day(0)}&to=${day(20)}${more}`).expect(200)).body.sales;
+    const [one, two] = [await get(""), await get("&daysPage=2&productsPage=9")];
+    await db.order.updateMany({ where: { id: { in: made } }, data: { isActive: false } });
+    expect(one.days).toMatchObject({ page: 1, pages: 2, total: 21 });
+    expect([...one.days.rows, ...two.days.rows].map((d: { day: string }) => d.day)).toEqual(Array.from({ length: 21 }, (_, n) => day(20 - n)));
+    expect(two.orders).toBe(21);
+    expect(two.products).toEqual({ rows: [], page: 1, pages: 1, total: 0 });
   });
 
   test("the accountant's file has every invoice line with its tax, cancelled ones marked", async () => {

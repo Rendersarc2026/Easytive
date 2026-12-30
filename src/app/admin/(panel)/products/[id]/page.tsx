@@ -3,21 +3,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/app/admin/buttons";
-import { getAdminProduct, listProducts, listStockChanges, type StockChange } from "@/data/shop-admin";
+import { getAdminProduct, listCategories, listStockChanges, type StockChange } from "@/data/shop-admin";
 import { requireOwner } from "@/lib/auth";
 import { SHOP_ENABLED } from "@/lib/shop";
+import type { Page } from "../../../../../../server/src/shared/pages";
+import { askedPage, Pager } from "../../pager";
 import { removePhoto, removeProduct } from "../actions";
 import { PhotoForm, ProductForm, StockForm } from "../product-form";
 
 export const metadata: Metadata = { title: "Edit product" };
 
-export default async function ProductAdminPage({ params }: PageProps<"/admin/products/[id]">) {
+export default async function ProductAdminPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
   await requireOwner();
   if (!SHOP_ENABLED) notFound();
-  const [product, all] = await Promise.all([getAdminProduct((await params).id), listProducts()]);
+  const [product, categories, asked] = await Promise.all([getAdminProduct((await params).id), listCategories(), searchParams]);
   if (!product) notFound();
-  const changes = await listStockChanges(product.id);
-  const categories = [...new Set(all.map((p) => p.category.name))];
+  const { movements, ...page } = await listStockChanges(product.id, askedPage(asked.stock));
   return (
     <>
       <Link className="a-linkbtn" href="/admin/products" prefetch={false}>
@@ -37,7 +38,7 @@ export default async function ProductAdminPage({ params }: PageProps<"/admin/pro
           {product.variants.map((v) => (
             <StockForm key={v.id} variant={v} />
           ))}
-          <StockHistory changes={changes} />
+          <StockHistory changes={movements} page={page} link={(n) => `/admin/products/${product.id}?stock=${n}`} isOpen={asked.stock !== undefined} />
         </div>
         <div className="a-card">
           <h2>Photos</h2>
@@ -79,12 +80,12 @@ export default async function ProductAdminPage({ params }: PageProps<"/admin/pro
 const REASONS: Record<string, string> = { received: "New stock", returned: "Customer return", damaged: "Damaged or expired", correction: "Count corrected", ordered: "Ordered", released: "Order not paid, put back" };
 const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-function StockHistory({ changes }: { changes: StockChange[] }) {
+function StockHistory({ changes, page, link, isOpen }: { changes: StockChange[]; page: Page; link: (page: number) => string; isOpen: boolean }) {
   if (changes.length === 0) return null;
   return (
-    <details className="pa-history">
-      <summary>Recent stock changes</summary>
-      <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Recent stock changes">
+    <details className="pa-history" open={isOpen}>
+      <summary>Stock changes</summary>
+      <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Stock changes">
         <table className="pa-table">
           <thead>
             <tr>
@@ -113,6 +114,7 @@ function StockHistory({ changes }: { changes: StockChange[] }) {
           </tbody>
         </table>
       </div>
+      <Pager of="stock changes" {...page} link={link} stay />
     </details>
   );
 }

@@ -2,7 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Db } from "../../db.js";
 import { ApiError } from "../../middleware/errors.js";
-import { endpoint } from "../../middleware/validate.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { endpoint, pageQuery } from "../../middleware/validate.js";
+import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
 import { STANDING } from "../orders/holds.js";
 import { idParams } from "../products/products.schema.js";
 
@@ -31,31 +33,45 @@ const sensible = (c: Rules, ctx: z.RefinementCtx) => {
 const newCoupon = z.object({ code: z.string().regex(/^[A-Z0-9]{3,24}$/), ...rules }).superRefine(sensible);
 const changedCoupon = z.object(rules).superRefine(sensible);
 
-/** Every coupon, on or off, with what it has been used for. Orders cancelled or never paid don't count. */
-async function listCoupons(db: Db, only?: string) {
-  const [coupons, used] = await Promise.all([
-    db.coupon.findMany({ where: only ? { id: only } : {}, orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], take: 500, omit: { createdAt: true, updatedAt: true } }),
-    db.$queryRaw<{ id: string; uses: number; given: number }[]>`
+const omit = { createdAt: true, updatedAt: true } as const;
+type Row = Prisma.CouponGetPayload<{ omit: typeof omit }>;
+
+/** Adds what each has been used for. Orders cancelled or never paid don't count. */
+async function withUses(db: Db, coupons: Row[]) {
+  const used = await db.$queryRaw<{ id: string; uses: number; given: number }[]>`
       select r.coupon_id::text as id, count(*)::int as uses, sum(o.discount_paise)::float8 as given
       from shop.coupon_redemption r join shop."order" o on o.id = r.order_id
-      where r.is_active and o.is_active and o.status = any(${STANDING}) and (${only ?? null}::uuid is null or r.coupon_id = ${only ?? null}::uuid)
-      group by r.coupon_id`,
-  ]);
+      where r.is_active and o.is_active and o.status = any(${STANDING}) and r.coupon_id = any(${coupons.map((c) => c.id)}::uuid[])
+      group by r.coupon_id`;
   const totals = new Map(used.map((u) => [u.id, u]));
   return coupons.map((c) => ({ ...c, uses: totals.get(c.id)?.uses ?? 0, givenPaise: totals.get(c.id)?.given ?? 0 }));
+}
+
+/** Coupons on or off, those that are on first, a page at a time. */
+async function listCoupons(db: Db, asked: number) {
+  const page = pageOf(await db.coupon.count(), asked);
+  const rows = await db.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: skipped(page), take: PAGE_SIZE, omit });
+  return { coupons: await withUses(db, rows), ...page };
+}
+
+async function getCoupon(db: Db, id: string) {
+  const row = await db.coupon.findUnique({ where: { id }, omit });
+  if (!row) throw new ApiError(404, "not_found", "Coupon not found.");
+  return (await withUses(db, [row]))[0]!;
 }
 
 /** Mounted behind requireAdmin. A coupon is switched off, never removed, and its code is never given out again. */
 export function adminCouponRoutes(db: Db): Router {
   const router = Router();
-  router.get("/coupons", endpoint({}, async (_input, _req, res) => void res.json({ coupons: await listCoupons(db) })));
+  router.get("/coupons", endpoint({ query: pageQuery }, async ({ query }, _req, res) => void res.json(await listCoupons(db, query.page))));
+  router.get("/coupons/:id", endpoint({ params: idParams }, async ({ params }, _req, res) => void res.json({ coupon: await getCoupon(db, params.id) })));
   router.post(
     "/coupons",
     endpoint({ body: newCoupon }, async ({ body }, _req, res) => {
       const { count } = await db.coupon.createMany({ data: body, skipDuplicates: true });
       if (!count) throw new ApiError(409, "code_taken", "That code has been used before.");
       const { id } = await db.coupon.findUniqueOrThrow({ where: { code: body.code }, select: { id: true } });
-      res.status(201).json({ coupon: (await listCoupons(db, id))[0] });
+      res.status(201).json({ coupon: await getCoupon(db, id) });
     }),
   );
   router.put(
@@ -63,7 +79,7 @@ export function adminCouponRoutes(db: Db): Router {
     endpoint({ params: idParams, body: changedCoupon }, async ({ params: { id }, body }, _req, res) => {
       const { count } = await db.coupon.updateMany({ where: { id }, data: body });
       if (!count) throw new ApiError(404, "not_found", "Coupon not found.");
-      res.json({ coupon: (await listCoupons(db, id))[0] });
+      res.json({ coupon: await getCoupon(db, id) });
     }),
   );
   return router;

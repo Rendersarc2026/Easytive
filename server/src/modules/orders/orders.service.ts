@@ -2,6 +2,7 @@ import type { Db } from "../../db.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Customer } from "../../middleware/shopper.js";
+import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
 import { readSettings } from "../settings/settings.service.js";
 import { orderCode } from "./holds.js";
 import { whatCanBeAsked } from "./requests.js";
@@ -65,7 +66,6 @@ export async function customerOrders(db: Db, customerId: string, before?: number
 // ---- Admin -------------------------------------------------------------------------
 
 export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "returned", "pending", "expired", "cancelled", "refund", "request"] as const;
-const PAGE = 50;
 /** Money to send back: a payment through Razorpay, or cash after a return. */
 const owed = { OR: [{ payments: { some: { status: "refund_due" } } }, { paymentStatus: "refund_due" }] } satisfies Prisma.OrderWhereInput;
 const asking = { requests: { some: { status: "open", isActive: true } } } satisfies Prisma.OrderWhereInput;
@@ -80,24 +80,23 @@ function search(q: string): Prisma.OrderWhereInput {
   return { OR: [{ fullName: contains }, { email: contains }, { trackingNumber: contains }, ...(number ? [{ number: Number(number) }] : []), ...(phone.length >= 4 ? [{ phone: { contains: phone } }] : [])] };
 }
 
-/** Newest first. `before` is the number of the last order already shown. */
-export async function listOrders(db: Db, { q, customer, filter, before }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; before?: number | undefined }) {
+/** Newest first, a page at a time. */
+export async function listOrders(db: Db, { q, customer, filter, page: asked }: { q?: string | undefined; customer?: string | undefined; filter?: (typeof ORDER_FILTERS)[number] | undefined; page: number }) {
   const where: Prisma.OrderWhereInput = {
     isActive: true,
     ...(filter === "refund" ? owed : filter === "request" ? asking : filter && { status: filter }),
-    ...(before && { number: { lt: before } }),
     ...(customer && { email: customer }),
     ...(q && { AND: search(q) }),
   };
+  const page = pageOf(await db.order.count({ where }), asked);
   const [rows, refundsDue, toPack, requestsOpen] = await Promise.all([
-    db.order.findMany({ where, orderBy: { number: "desc" }, take: PAGE + 1, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
+    db.order.findMany({ where, orderBy: { number: "desc" }, skip: skipped(page), take: PAGE_SIZE, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
     db.order.count({ where: { isActive: true, ...owed } }),
     db.order.count({ where: { isActive: true, status: "confirmed" } }),
     db.order.count({ where: { isActive: true, ...asking } }),
   ]);
-  const shown = rows.slice(0, PAGE);
   return {
-    orders: shown.map((o) => ({
+    orders: rows.map((o) => ({
       id: o.id,
       number: orderCode(o.number),
       createdAt: o.createdAt,
@@ -114,7 +113,7 @@ export async function listOrders(db: Db, { q, customer, filter, before }: { q?: 
     refundsDue,
     toPack,
     requestsOpen,
-    next: rows.length > PAGE ? shown.at(-1)!.number : null,
+    ...page,
   };
 }
 
