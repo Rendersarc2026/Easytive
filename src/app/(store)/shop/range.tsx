@@ -9,6 +9,8 @@ import { categoriesOf, filterProducts, readFilters, SORTS, type Filters, type Pr
 /** The list follows the search box once typing has paused for this long (a debounce). */
 const TYPING_PAUSE_MS = 300;
 
+const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", "aria-hidden": true } as const;
+
 function address({ category, q, sort }: Filters): string {
   const query = new URLSearchParams();
   if (category) query.set("category", category);
@@ -55,6 +57,13 @@ export function Range({ products }: { products: Product[] }) {
     timer.current = window.setTimeout(apply, TYPING_PAUSE_MS);
   };
 
+  const clear = () => {
+    if (!search.current) return;
+    search.current.value = "";
+    search.current.focus();
+    apply();
+  };
+
   const shown = filterProducts(products, filters);
   const categories = [{ slug: "", name: "All" }, ...categoriesOf(products)];
   return (
@@ -69,6 +78,7 @@ export function Range({ products }: { products: Product[] }) {
         </nav>
         <search>
           <form
+            id="shop-find"
             action="/shop"
             className="shop-find"
             onSubmit={(e) => {
@@ -77,28 +87,39 @@ export function Range({ products }: { products: Product[] }) {
             }}
           >
             {filters.category && <input type="hidden" name="category" value={filters.category} />}
-            <div>
-              <label htmlFor="shop-q">Search</label>
-              <input ref={search} id="shop-q" type="search" name="q" defaultValue={q} onChange={applySoon} maxLength={80} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
-            </div>
-            <div>
-              <label htmlFor="shop-sort">Sort by</label>
-              <select ref={order} id="shop-sort" name="sort" defaultValue={sort} onChange={apply}>
-                {Object.entries(SORTS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <svg {...icon}>
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input ref={search} id="shop-q" type="search" name="q" aria-label="Search products" placeholder="Search products" defaultValue={q} onChange={applySoon} maxLength={80} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
+            <button type="button" aria-label="Clear search" title="Clear search" onClick={clear}>
+              <svg {...icon}>
+                <path d="m7 7 10 10M17 7 7 17" />
+              </svg>
+            </button>
           </form>
         </search>
       </div>
       <SampleNote products={products} />
-      <p className="shop-count" role="status">
-        {shown.length} {shown.length === 1 ? "product" : "products"}
-        {q && ` for “${q}”`}
-      </p>
+      <div className="shop-listhead">
+        <p className="shop-count" role="status">
+          {shown.length} {shown.length === 1 ? "product" : "products"}
+          {q && ` for “${q}”`}
+        </p>
+        <div className="shop-sort">
+          <label htmlFor="shop-sort">Sort by</label>
+          <select ref={order} id="shop-sort" form="shop-find" name="sort" defaultValue={sort} onChange={apply}>
+            {Object.entries(SORTS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <svg {...icon}>
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+        </div>
+      </div>
       {shown.length > 0 ? (
         <div className="grid">
           {shown.map((p) => (

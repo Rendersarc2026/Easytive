@@ -44,11 +44,32 @@
 .cats a { padding-block: 10px; color: var(--muted); }
 .cats a:hover { color: var(--ink); }
 .cats a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; }
-.shop-find { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.shop-find > div { display: grid; gap: 4px; flex: 1 1 150px; }
-.shop-find label { font-size: 0.8rem; color: var(--muted); }
-.shop-find input, .shop-find select { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #8a877f; border-radius: 6px; background: var(--white); color: var(--ink); font: inherit; }
-.shop-count { margin-bottom: 18px; color: var(--muted); font-size: 0.88rem; }
+/* The icons sit on top of the fields, so a click anywhere in the pill reaches the field. */
+.shop-find, .shop-sort { position: relative; }
+.shop-bar > search { flex: 0 1 340px; }
+.shop-find input, .shop-sort select { width: 100%; border: 1px solid #8a877f; border-radius: 999px; background: var(--white); color: var(--ink); font: inherit; appearance: none; transition: border-color 0.2s; }
+.shop-find input { height: 48px; padding: 0 48px; }
+.shop-find input::placeholder { color: var(--muted); opacity: 1; }
+.shop-find input::-webkit-search-cancel-button { display: none; }
+.shop-find input:hover, .shop-sort select:hover, .shop-find input:focus, .shop-sort select:focus { border-color: var(--ink); }
+.shop-find input:focus-visible, .shop-sort select:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.shop-find svg, .shop-sort svg { width: 20px; height: 20px; }
+.shop-find > svg, .shop-sort > svg, .shop-sort label { position: absolute; top: 50%; translate: 0 -50%; pointer-events: none; }
+.shop-find > svg { left: 18px; color: var(--muted); }
+.shop-find button { position: absolute; inset: 2px 2px 2px auto; display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.shop-find button:hover { color: var(--ink); }
+.shop-find button:focus-visible { outline-offset: -4px; }
+.shop-find input:placeholder-shown + button { display: none; }
+.shop-listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 18px; }
+.shop-count { margin-bottom: 18px; color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }
+.shop-listhead .shop-count { margin-bottom: 0; }
+.shop-sort { font-size: 0.88rem; }
+.shop-sort label { left: 18px; color: var(--muted); }
+.shop-sort select { height: 44px; padding: 0 44px 0 74px; cursor: pointer; text-overflow: ellipsis; }
+.shop-sort > svg { right: 14px; }
+/* Under 16px, iPhones zoom in on a field that is tapped. */
+@media (pointer: coarse) { .shop-sort select { font-size: 1rem; padding-left: 78px; } }
+@media (max-width: 700px) { .shop-bar > search { flex-basis: 100%; } }
 .shop-empty { display: grid; justify-items: start; gap: 14px; padding-block: clamp(40px, 6vw, 80px); }
 .shop-empty h1, .shop-empty h2 { font-size: var(--t-h2); }
 .shop-empty p { color: var(--muted); }
