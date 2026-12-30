@@ -108,3 +108,25 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Every store page needs its own `if (!SHOP_ENABLED) notFound()`; the layout's check alone still lets the build call the API.
 - Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
 - Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.
+
+## Store: still open (30 December 2026)
+
+Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
+
+**Phase 2 (bag, saved products, accounts)**
+- Old guest bags and used email links are never cleaned up. Harmless for now; can be built any time.
+- The limit on wrong sign-in tries is kept in memory, so it resets when the API restarts. Fine with one API process; several would need a shared store.
+
+**Phase 3 (checkout and payment)**
+- Razorpay webhooks are tested only with messages we sign ourselves, because Razorpay can't reach this computer. The real test needs a public address: ask the user before opening one.
+- Invoices are samples until the client gives company details, GSTIN, HSN codes and GST rates.
+- The client's accountant must confirm the tax on delivery and the invoice layout.
+- Payments are in test mode. Going live needs the client's own Razorpay business account.
+
+**Phase 4 (orders and admin)**
+- A refund that later fails at the bank isn't shown in the admin. Can be built now; the real test needs the same public address.
+- The accountant must say whether cancelled and returned orders need a credit note. If so, it has to be built.
+- The return rules in Shop settings are placeholders until the client confirms them.
+
+**Emails**
+- Store emails are only saved as files in `server/.outbox/`; nothing is sent. Real sending, and emails when an order moves or a request is answered, are Phase 5 and need the client's sender email.
