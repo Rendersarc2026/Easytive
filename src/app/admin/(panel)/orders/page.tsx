@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
+import { SearchBox } from "../search-box";
 import { paymentLabel, STATUSES, when } from "./labels";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -69,19 +70,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </Link>
         </div>
       )}
-      <search>
-        <form action="/admin/orders" className="pa-find">
-          {filter && <input type="hidden" name="filter" value={filter} />}
-          {customer && <input type="hidden" name="customer" value={customer} />}
-          <label className="a-label" htmlFor="orders-q">
-            Search
-          </label>
-          <input key={q} className="a-input" id="orders-q" type="search" name="q" defaultValue={q} maxLength={100} placeholder="Order number, name, email or phone" autoComplete="off" enterKeyHint="search" />
-          <button className="a-btn small" type="submit">
-            Search
-          </button>
-        </form>
-      </search>
+      <SearchBox q={q} placeholder="Order number, name, email or phone" />
       <nav className="pa-filters" aria-label="Show">
         {FILTERS.map(([value, label]) => (
           <Link key={value} href={link({ ...(customer && { customer }), ...(q && { q }), ...(value && { filter: value }) })} prefetch={false} aria-current={value === filter ? "page" : undefined}>

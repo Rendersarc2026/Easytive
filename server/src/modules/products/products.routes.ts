@@ -2,13 +2,21 @@ import { Router } from "express";
 import type { Db } from "../../db.js";
 import { adminId } from "../../middleware/admin-session.js";
 import { endpoint, pageQuery } from "../../middleware/validate.js";
-import { idParams, imageBody, productBody, slugParams, stockBody } from "./products.schema.js";
+import { idParams, imageBody, productBody, shopQuery, slugParams, stockBody } from "./products.schema.js";
 import * as products from "./products.service.js";
 
 export function productRoutes(db: Db): Router {
   const router = Router();
-  router.get("/", endpoint({}, async (_input, _req, res) => void res.json({ products: await products.listPublic(db) })));
+  router.get("/", endpoint({ query: shopQuery }, async ({ query }, _req, res) => void res.json(await products.listPublic(db, query))));
   router.get("/:slug", endpoint({ params: slugParams }, async ({ params }, _req, res) => void res.json({ product: await products.getPublic(db, params.slug) })));
+  return router;
+}
+
+/** Lists about the shop that aren't products themselves. */
+export function catalogueRoutes(db: Db): Router {
+  const router = Router();
+  router.get("/categories", endpoint({}, async (_input, _req, res) => void res.json({ categories: await products.publicCategories(db) })));
+  router.get("/sitemap", endpoint({}, async (_input, _req, res) => void res.json({ products: await products.sitemapProducts(db) })));
   return router;
 }
 

@@ -1,4 +1,4 @@
-// The shop's product types and list rules. Kept free of server imports so pages,
+// The shop's product types and the filters in its address. Kept free of server imports so pages,
 // client components and tests can share it. The API that sends this shape is
 // server/src/modules/products.
 
@@ -37,31 +37,34 @@ export function formatPaise(paise: number): string {
 
 export const SORTS = { featured: "Featured", "price-low": "Price, low to high", "price-high": "Price, high to low" } as const;
 export type Sort = keyof typeof SORTS;
-export type Filters = { category: string; q: string; sort: Sort };
+export type Filters = { category: string; q: string; sort: Sort; page: number };
+
+/** A product as lists show it. The rest comes with its own page. */
+export type ProductCard = Pick<Product, "slug" | "name" | "descriptor" | "isSample" | "availability"> & {
+  fromPaise: number;
+  pricesVary: boolean;
+  image: { src: string; alt: string } | null;
+};
 
 /** Filters from the page address, which anyone can edit. */
 export function readFilters(params: Record<string, string | string[] | undefined>): Filters {
   const one = (key: string) => (typeof params[key] === "string" ? params[key].trim() : "");
   const sort = one("sort");
-  return { category: one("category"), q: one("q").slice(0, 80), sort: Object.hasOwn(SORTS, sort) ? (sort as Sort) : "featured" };
+  const category = one("category");
+  return {
+    category: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(category) ? category.slice(0, 140) : "",
+    q: one("q").slice(0, 80).trim(),
+    sort: Object.hasOwn(SORTS, sort) ? (sort as Sort) : "featured",
+    page: /^[1-9]\d{0,4}$/.test(one("page")) ? Number(one("page")) : 1,
+  };
 }
 
-export const lowestPrice = (p: Product) => Math.min(...p.variants.map((v) => v.pricePaise));
-
-const simple = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
-
-export function filterProducts(products: Product[], { category, q, sort }: Filters): Product[] {
-  const words = simple(q).split(" ").filter(Boolean);
-  const found = products.filter((p) => {
-    if (category && p.category.slug !== category) return false;
-    const text = simple([p.name, p.descriptor, p.category.name, ...p.ingredients.map((i) => i.name)].join(" "));
-    return words.every((w) => text.includes(w));
-  });
-  if (sort === "featured") return found;
-  const direction = sort === "price-low" ? 1 : -1;
-  return found.sort((a, b) => direction * (lowestPrice(a) - lowestPrice(b)));
-}
-
-export function categoriesOf(products: Product[]): Category[] {
-  return [...new Map(products.map((p) => [p.category.slug, p.category])).values()];
+/** The shop's address for these filters, without what is left at its usual value. */
+export function shopAddress({ category, q, sort, page }: Filters): string {
+  const query = new URLSearchParams();
+  if (category) query.set("category", category);
+  if (q) query.set("q", q);
+  if (sort !== "featured") query.set("sort", sort);
+  if (page > 1) query.set("page", String(page));
+  return `/shop${query.size ? `?${query}` : ""}`;
 }

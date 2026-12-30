@@ -11,7 +11,9 @@ beforeAll(async () => {
 });
 afterAll(() => db.$disconnect());
 
-const publicList = async () => (await request(app).get("/api/v1/products")).body.products as { slug: string; availability: string; name: string }[];
+const shopPage = async (query: Record<string, string>) => (await request(app).get(`/api/v1/products?${new URLSearchParams(query)}`).expect(200)).body as { products: { slug: string; availability: string; name: string; fromPaise: number; pricesVary: boolean }[]; page: number; pages: number; total: number };
+/** Looked up by address: the shop is in pages, and other tests add to it. */
+const listed = async (slug: string) => (await shopPage({ slugs: slug })).products;
 const publicOne = (slug: string) => request(app).get(`/api/v1/products/${slug}`);
 
 async function create(over: Record<string, unknown> = {}) {
@@ -24,9 +26,9 @@ const stock = (variantId: string, delta: number, reason = "received") => api.pos
 describe("a product added in admin", () => {
   test("appears in the shop, sold out until stock is added", async () => {
     const p = await create();
-    expect((await publicList()).find((x) => x.slug === p.slug)).toMatchObject({ availability: "sold_out" });
+    expect((await listed(p.slug)).find((x) => x.slug === p.slug)).toMatchObject({ availability: "sold_out" });
     await stock(p.variants[0]!.id, 50);
-    expect((await publicList()).find((x) => x.slug === p.slug)).toMatchObject({ availability: "in_stock" });
+    expect((await listed(p.slug)).find((x) => x.slug === p.slug)).toMatchObject({ availability: "in_stock" });
   });
 
   test("shows its details, but never the stock count or internal fields", async () => {
@@ -52,7 +54,7 @@ describe("a product added in admin", () => {
   test("stays hidden while it is a draft", async () => {
     const p = await create({ isLive: false });
     expect((await publicOne(p.slug)).status).toBe(404);
-    expect((await publicList()).some((x) => x.slug === p.slug)).toBe(false);
+    expect((await listed(p.slug)).some((x) => x.slug === p.slug)).toBe(false);
   });
 
   test("disappears when deleted, and the row is kept", async () => {
@@ -225,4 +227,56 @@ test("the admin's products come a page at a time, with the packs running out", a
   expect(rest.lowTotal).toBeGreaterThanOrEqual(21);
   expect((await api.get("/products?page=99999").expect(200)).body.products.length).toBeGreaterThan(0);
   expect((await api.get("/categories").expect(200)).body.categories.filter((c: string) => c === category)).toEqual([category]);
+});
+
+describe("the shop's list", () => {
+  test("searches names, descriptors, categories and ingredients, whatever the case, dashes and order", async () => {
+    const word = unique("Zeb").replace("-", "");
+    const [tea, salt] = [await create({ name: `${word} Tea`, descriptor: "Urinary Tract Support", ingredients: [{ name: "D-Mannose", dose: "" }] }), await create({ name: `${word} Salt`, category: `${word} minerals` })];
+    const find = async (q: string) => (await shopPage({ q })).products.map((p) => p.slug);
+    expect(await find(word)).toEqual([tea.slug, salt.slug]);
+    expect(await find(`support ${word.toUpperCase()} d mannose`)).toEqual([tea.slug]);
+    expect(await find(`minerals, ${word}!`)).toEqual([salt.slug]);
+    expect(await find(`${word} zinc`)).toEqual([]);
+    expect(await find(`${word}%`)).toEqual([tea.slug, salt.slug]);
+    expect((await shopPage({ q: "--" })).total).toBeGreaterThan(1);
+  });
+
+  test("filters by category, sorts by the lowest price, and leaves out drafts and long details", async () => {
+    const category = unique("Shelf");
+    const pack = (pricePaise: number) => ({ sku: unique("SKU").toUpperCase(), name: "Pack", pricePaise, mrpPaise: 900_00, lowStockAt: 1, weightGrams: null });
+    const [mid, low, high] = [await create({ category, variants: [pack(300_00)] }), await create({ category, variants: [pack(500_00), pack(100_00)] }), await create({ category, variants: [pack(700_00)] })];
+    await create({ category, isLive: false });
+    const slug = category.toLowerCase();
+    const of = async (sort: string) => (await shopPage({ category: slug, sort })).products;
+    expect((await of("featured")).map((p) => p.slug)).toEqual([mid.slug, low.slug, high.slug]);
+    expect((await of("price-low")).map((p) => p.slug)).toEqual([low.slug, mid.slug, high.slug]);
+    expect((await of("price-high")).map((p) => p.slug)).toEqual([high.slug, mid.slug, low.slug]);
+    expect((await of("price-low"))[0]).toMatchObject({ fromPaise: 100_00, pricesVary: true });
+    expect(Object.keys((await of("featured"))[0]!).sort()).toEqual(["availability", "descriptor", "fromPaise", "image", "isSample", "name", "pricesVary", "slug"]);
+    expect((await request(app).get("/api/v1/categories").expect(200)).body.categories).toContainEqual({ slug, name: category });
+  });
+
+  test("comes twelve at a time, each product once", async () => {
+    const category = unique("Row");
+    const made = await Promise.all(Array.from({ length: 13 }, () => create({ category })));
+    const of = (page: string) => shopPage({ category: category.toLowerCase(), sort: "price-low", page });
+    const [first, second] = [await of("1"), await of("2")];
+    expect([first.products.length, second.products.length, first.pages, first.total]).toEqual([12, 1, 2, 13]);
+    expect(new Set([...first.products, ...second.products].map((p) => p.slug))).toEqual(new Set(made.map((p) => p.slug)));
+    expect(await of("99")).toEqual(second);
+  });
+
+  test("gives saved products in the order asked for, without those gone; refuses nonsense", async () => {
+    const [a, b, gone] = [await create(), await create(), await create()];
+    await api.delete(`/products/${gone.id}`).expect(204);
+    expect((await shopPage({ slugs: [b.slug, gone.slug, a.slug, b.slug].join(",") })).products.map((p) => p.slug)).toEqual([b.slug, a.slug]);
+    for (const bad of ["sort=x", "page=0", "category=A%20B", `slugs=${Array.from({ length: 25 }, (_, i) => `a${i}`).join(",")}`, `q=${"x".repeat(81)}`, "more=1"]) await request(app).get(`/api/v1/products?${bad}`).expect(400);
+  });
+
+  test("the sitemap has real products only", async () => {
+    const [real, sample] = [await create(), await create({ isSample: true })];
+    const slugs = (await request(app).get("/api/v1/sitemap").expect(200)).body.products.map((p: { slug: string }) => p.slug);
+    expect([slugs.includes(real.slug), slugs.includes(sample.slug)]).toEqual([true, false]);
+  });
 });

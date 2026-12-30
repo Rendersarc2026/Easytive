@@ -6,14 +6,20 @@ import { audit, requireOwner, type Access } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword } from "@/lib/password";
 import { SHOP_ENABLED } from "@/lib/shop";
+import { PAGE_SIZE, pageOf, skipped, type Page } from "../../server/src/shared/pages";
 
 export type StaffAccount = { id: string; email: string; access: Access; isActive: boolean; isWaiting: boolean; lastLoginAt: Date | null };
 
-export async function listStaff(): Promise<StaffAccount[]> {
+/** One page of the accounts that are on, or of those switched off. */
+export async function listStaff(isActive: boolean, asked: number): Promise<{ accounts: StaffAccount[] } & Page> {
   await requireOwner();
-  return db()<StaffAccount[]>`
+  const sql = db();
+  const [{ total }] = await sql<[{ total: number }]>`select count(*)::int as total from easytive.admin_users where is_active = ${isActive}`;
+  const page = pageOf(total, asked);
+  const accounts = await sql<StaffAccount[]>`
     select id, email, access, is_active as "isActive", must_change_password as "isWaiting", last_login_at as "lastLoginAt"
-    from easytive.admin_users order by is_active desc, access, email`;
+    from easytive.admin_users where is_active = ${isActive} order by access, email limit ${PAGE_SIZE} offset ${skipped(page)}`;
+  return { accounts, ...page };
 }
 
 /** The temporary password, or null when nothing was added: the address already has an account. */

@@ -60,6 +60,14 @@
 .shop-find button:hover { color: var(--ink); }
 .shop-find button:focus-visible { outline-offset: -4px; }
 .shop-find input:placeholder-shown + button { display: none; }
+/* Only a wait long enough to notice is shown. */
+.shop-grid { transition: opacity 0.15s; }
+.shop-grid[aria-busy="true"] { opacity: 0.45; transition-delay: 0.15s; }
+.shop-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; margin-top: clamp(36px, 5vw, 64px); }
+.shop-pages a { display: grid; place-items: center; min-width: 44px; height: 44px; padding-inline: 12px; border-radius: 999px; }
+.shop-pages a:hover { background: var(--tile); }
+.shop-pages a[aria-current] { background: var(--ink); color: var(--white); }
+.saved-more { margin-top: 36px; }
 .shop-listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 18px; }
 .shop-count { margin-bottom: 18px; color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }
 .shop-listhead .shop-count { margin-bottom: 0; }

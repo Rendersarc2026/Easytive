@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSitemapPosts } from "@/data/blog";
 import { ABOUT_COPY_UPDATED, legalComplete } from "@/data/site";
-import { getProducts } from "@/data/shop";
+import { getSitemapProducts } from "@/data/shop";
 import { getAboutSavedAt } from "@/data/store";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { absoluteUrl } from "@/lib/site";
@@ -15,8 +15,8 @@ const newest = (dates: (string | undefined)[]) => dates.reduce<string | undefine
 // changes with its copy in data/site.ts or its saved section, whichever is newer.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, aboutSaved] = await Promise.all([getSitemapPosts(), getAboutSavedAt()]);
-  // Sample products are kept out of search engines.
-  const products = SHOP_ENABLED ? (await getProducts()).filter((p) => !p.isSample) : [];
+  // Without sample products: those are kept out of search engines.
+  const products = SHOP_ENABLED ? await getSitemapProducts() : [];
   const latest = newest(posts.map((p) => p.updatedAt));
 
   return [

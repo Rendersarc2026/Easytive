@@ -1,8 +1,8 @@
 import type { Db } from "../../db.js";
-import type { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { ApiError } from "../../middleware/errors.js";
-import { PAGE_SIZE, pageOf, skipped } from "../../shared/pages.js";
-import type { ProductBody, STOCK_REASONS } from "./products.schema.js";
+import { PAGE_SIZE, pageOf, SHOP_PAGE_SIZE, skipped } from "../../shared/pages.js";
+import type { ProductBody, ShopQuery, STOCK_REASONS } from "./products.schema.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -21,10 +21,12 @@ const notFound = (what: string) => new ApiError(404, "not_found", `${what} not f
 type Availability = "in_stock" | "low" | "sold_out";
 export const availability = (v: { stock: number; lowStockAt: number }): Availability => (v.stock === 0 ? "sold_out" : v.stock <= v.lowStockAt ? "low" : "in_stock");
 
+/** A product is as available as its best pack. */
+const best = (packs: Availability[]): Availability => (["in_stock", "low", "sold_out"] as const).find((a) => packs.includes(a)) ?? "sold_out";
+
 /** Only what a visitor may know: no stock counts, drafts or internal fields. */
 function toPublic(p: ProductRow) {
   const variants = p.variants.map((v) => ({ id: v.id, sku: v.sku, name: v.name, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, availability: availability(v) }));
-  const best = (["in_stock", "low", "sold_out"] as const).find((a) => variants.some((v) => v.availability === a)) ?? "sold_out";
   return {
     slug: p.slug,
     name: p.name,
@@ -42,7 +44,7 @@ function toPublic(p: ProductRow) {
     shelfLife: p.shelfLife,
     isSample: p.isSample,
     updatedAt: p.updatedAt,
-    availability: best,
+    availability: best(variants.map((v) => v.availability)),
     variants,
     images: p.images.map((i) => ({ src: `/media/${i.mediaKey}`, alt: i.alt || p.name })),
   };
@@ -50,9 +52,64 @@ function toPublic(p: ProductRow) {
 
 const live = { isActive: true, isLive: true } satisfies Prisma.ProductWhereInput;
 
-export async function listPublic(db: Db) {
-  return (await db.product.findMany({ where: live, include: parts, orderBy: order })).map(toPublic);
+const cardParts = {
+  variants: { where: { isActive: true }, select: { pricePaise: true, stock: true, lowStockAt: true } },
+  images: { ...parts.images, take: 1 },
+} satisfies Prisma.ProductInclude;
+
+/** What a card in a list shows. The rest comes with the product's own page. */
+async function cards(db: Db, where: { id: { in: string[] } } | { slug: { in: string[] } }) {
+  const rows = await db.product.findMany({ where: { ...live, ...where }, include: cardParts });
+  return rows.map((p) => {
+    const prices = p.variants.map((v) => v.pricePaise);
+    const [photo] = p.images;
+    const card = {
+      slug: p.slug,
+      name: p.name,
+      descriptor: p.descriptor,
+      isSample: p.isSample,
+      availability: best(p.variants.map(availability)),
+      fromPaise: Math.min(...prices),
+      pricesVary: new Set(prices).size > 1,
+      image: photo ? { src: `/media/${photo.mediaKey}`, alt: photo.alt || p.name } : null,
+    };
+    return { id: p.id, slug: p.slug, card };
+  });
 }
+type Found = Awaited<ReturnType<typeof cards>>;
+const inOrder = (found: Found, key: "id" | "slug", wanted: string[]) => wanted.flatMap((w) => found.find((f) => f[key] === w)?.card ?? []);
+
+/** Everything but letters and digits is a space, so "d mannose" finds "D-Mannose". */
+const plain = (text: Prisma.Sql) => Prisma.sql`regexp_replace(lower(${text}), '[^[:alnum:]]+', ' ', 'g')`;
+
+/** One page of the shop. Every word must be in the name, the line under it, the category or an ingredient. */
+export async function listPublic(db: Db, { q, category, sort, page: asked, slugs }: ShopQuery) {
+  if (slugs) {
+    const products = inOrder(await cards(db, { slug: { in: slugs } }), "slug", [...new Set(slugs)]);
+    return { products, page: 1, pages: 1, total: products.length };
+  }
+  const text = Prisma.sql`concat_ws(' ', p.name, p.descriptor, c.name, (select string_agg(i ->> 'name', ' ') from jsonb_array_elements(p.ingredients) i))`;
+  const found = Prisma.sql`
+    from shop.product p join shop.category c on c.id = p.category_id
+    where p.is_active and p.is_live
+      ${category ? Prisma.sql`and c.slug = ${category}` : Prisma.empty}
+      ${q ? Prisma.sql`and not exists (select from unnest(string_to_array(trim(${plain(Prisma.sql`${q}`)}), ' ')) w where strpos(${plain(text)}, w) = 0)` : Prisma.empty}`;
+  const [count] = await db.$queryRaw<{ total: number }[]>`select count(*)::int as total ${found}`;
+  const page = pageOf(count!.total, asked, SHOP_PAGE_SIZE);
+  const price = Prisma.sql`(select min(v.price_paise) from shop.product_variant v where v.product_id = p.id and v.is_active)`;
+  const by = { featured: Prisma.empty, "price-low": Prisma.sql`${price},`, "price-high": Prisma.sql`${price} desc,` }[sort];
+  const rows = await db.$queryRaw<{ id: string }[]>`select p.id::text ${found} order by ${by} p.position, p.id limit ${SHOP_PAGE_SIZE} offset ${skipped(page, SHOP_PAGE_SIZE)}`;
+  const ids = rows.map((r) => r.id);
+  return { products: inOrder(await cards(db, { id: { in: ids } }), "id", ids), ...page };
+}
+
+/** Categories with something on sale, in the order their first product has in the shop. */
+export const publicCategories = (db: Db) => db.$queryRaw<{ slug: string; name: string }[]>`
+  select c.slug, c.name from shop.category c join shop.product p on p.category_id = c.id
+  where p.is_active and p.is_live group by c.id order by min(p.position), min(p.id::text)`;
+
+/** For search engines: only the address and date of each real product. A sitemap holds 50,000 at most. */
+export const sitemapProducts = (db: Db) => db.product.findMany({ where: { ...live, isSample: false }, orderBy: order, take: 40_000, select: { slug: true, updatedAt: true } });
 
 export async function getPublic(db: Db, slug: string) {
   const product = await db.product.findFirst({ where: { ...live, slug }, include: parts });

@@ -1837,7 +1837,7 @@ html:has(.a-shell[data-menu="open"]) {
   flex: none;
 }
 
-.pa-accounts + details summary {
+.pa-accounts ~ details summary {
   padding-block: 10px;
   font-size: 14px;
   cursor: pointer;

@@ -96,13 +96,13 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - The store is off unless `SHOP_ENABLED=true` (`src/lib/shop.ts`). With it off, the public site must not change. With it on, `/api/v1/*` is forwarded to the API.
 - Write every route with `endpoint({ params, query, body }, handler)` (`src/middleware/validate.ts`). It rejects unknown top-level fields; use `z.strictObject` for nested ones.
 - Throw `ApiError(status, code, message)` for errors the visitor should see. Anything else is logged and returned as a plain 500.
-- Products reach the site through `src/data/shop.ts` (cached, tag `catalogue`) and the admin through `src/data/shop-admin.ts` (session token as Bearer). Any change to products or stock must call `updateTag("catalogue")`.
+- Products reach the site through `src/data/shop.ts` (cached, tag `catalogue`; never cache what a visitor typed) and the admin through `src/data/shop-admin.ts` (session token as Bearer). Any change to products or stock must call `updateTag("catalogue")`.
 - Store pages live in `src/app/(store)`; add each new address to `STORE_PAGES` in `src/lib/shop.ts`. Browser code reads the bag, account and saved products with `useShop()` (`src/lib/shop-client.ts`).
 - Shopper routes go on the `shop` router in `server/src/app.ts` (refuses requests from other websites, reads the cookies). Use `customerOf(res)` where an account is needed. Emails land in `server/.outbox/`.
 - Money is whole paise. Totals come from `quote` / `placeOrder` in `server/src/modules/checkout`; the browser's figure is only compared, never charged.
 - Only `settle()` (`server/src/modules/orders/settle.ts`) may mark an online order paid, and only with a payment fetched from Razorpay or in a signed webhook. Change stock, status and coupons through `holds.ts`; lock in the order cart, order, packs, coupon.
 - API routes under `/admin` are for owners unless `staffLimits` (`src/middleware/admin-session.ts`) names them.
-- Page every admin list in the database, never in the browser: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page.
+- Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page.
 - Staff move orders through `takeStep` and return money through `sendRefunds` (`server/src/modules/orders/steps.ts`). For "a live order" use `STANDING` (`holds.ts`), never `status === "confirmed"`, which now means "not packed yet".
 - Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
 - An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.

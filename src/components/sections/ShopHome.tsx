@@ -3,7 +3,7 @@ import Link from "next/link";
 import "@/app/(store)/shop.css";
 import { Arrow } from "@/components/icons";
 import { ProductCard, SampleNote } from "@/components/shop/ProductCard";
-import { getProducts } from "@/data/shop";
+import { getProductPage } from "@/data/shop";
 import { moments, shopFaq, statementImages } from "@/data/shop-content";
 
 // Store sections of the home page, from the approved design. ShopIntro goes
@@ -21,12 +21,12 @@ function Chip({ src }: { src: StaticImageData }) {
 }
 
 export async function ShopIntro() {
-  const loaded = await getProducts().catch((err: unknown) => {
+  const loaded = await getProductPage().catch((err: unknown) => {
     // On the live site the error must go on: the page then keeps its last good copy.
     if (process.env.NODE_ENV !== "development") throw err;
     return null;
   });
-  const products = (loaded ?? []).slice(0, HOME_PRODUCTS);
+  const products = (loaded?.products ?? []).slice(0, HOME_PRODUCTS);
   return (
     <>
       {!loaded && (

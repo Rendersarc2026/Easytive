@@ -8,7 +8,7 @@ import { Questions } from "@/components/sections/ShopHome";
 import { Jar } from "@/components/shop/Jar";
 import { SaveButton } from "@/components/shop/SaveButton";
 import { SampleNote } from "@/components/shop/ProductCard";
-import { getProduct, getProducts } from "@/data/shop";
+import { getProduct, getProductPage } from "@/data/shop";
 import type { Product } from "@/lib/catalogue";
 import { breadcrumb, schemaGraph } from "@/lib/schema";
 import { SHOP_ENABLED } from "@/lib/shop";
@@ -18,9 +18,10 @@ import { PackPicker } from "./pack-picker";
 // The slug is request data, so the product streams inside <Suspense> while the
 // header and footer show at once (same as /journal/[slug]).
 
+// The first page of the shop is built ahead; other products are made on their first visit.
 // Cache Components needs at least one address at build time, even with no products.
 export async function generateStaticParams() {
-  const slugs = SHOP_ENABLED ? (await getProducts()).map((p) => ({ slug: p.slug })) : [];
+  const slugs = SHOP_ENABLED ? (await getProductPage()).products.map((p) => ({ slug: p.slug })) : [];
   return slugs.length ? slugs : [{ slug: "product" }];
 }
 

@@ -2,42 +2,67 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ProductCard, SampleNote } from "@/components/shop/ProductCard";
-import { categoriesOf, filterProducts, readFilters, SORTS, type Filters, type Product } from "@/lib/catalogue";
+import type { ProductPage } from "@/data/shop";
+import { readFilters, shopAddress, SORTS, type Category, type Filters } from "@/lib/catalogue";
+import { api } from "@/lib/shop-client";
+import { pageNumbers } from "../../../../server/src/shared/pages";
 
-/** The list follows the search box once typing has paused for this long (a debounce). */
+/** The API is asked once typing has paused for this long (a debounce), not at every letter. */
 const TYPING_PAUSE_MS = 300;
 
 const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", "aria-hidden": true } as const;
 
-function address({ category, q, sort }: Filters): string {
-  const query = new URLSearchParams();
-  if (category) query.set("category", category);
-  if (q) query.set("q", q);
-  if (sort !== "featured") query.set("sort", sort);
-  return `/shop${query.size ? `?${query}` : ""}`;
-}
-
-/** The whole range is already here, so a filter only changes the address, without asking the server. */
-function FilterLink(props: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
+/** Changes the address only. The list then asks the API for what matches. */
+function FilterLink({ onPick, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { href: string; onPick?: () => void }) {
   return (
     <Link
       {...props}
       onNavigate={(e) => {
         e.preventDefault();
         window.history.pushState(null, "", props.href);
+        onPick?.();
       }}
     />
   );
 }
 
-export function Range({ products }: { products: Product[] }) {
+const showTop = () => document.getElementById("shop-list")?.scrollIntoView();
+
+type Shown = { address: string; page: ProductPage };
+
+/** The products for an address: `first` from the server, the rest from the API. The last list stays until the next one is here. */
+function useProducts(filters: Filters, first: Shown | null) {
+  const [got, setGot] = useState<Shown | null>(null);
+  const [problem, setProblem] = useState<{ address: string; message: string } | null>(null);
+  const address = shopAddress(filters);
+  const ready = [got, first].find((s) => s?.address === address);
+  const failed = problem?.address === address ? problem.message : "";
+  const isMissing = !ready && !failed;
+  useEffect(() => {
+    if (!isMissing) return;
+    let isWanted = true;
+    const query = new URLSearchParams(address.split("?")[1]);
+    api<ProductPage>("GET", `/products?${query}`).then(
+      (page) => isWanted && setGot({ address, page }),
+      (err: Error) => isWanted && setProblem({ address, message: err.message }),
+    );
+    // A newer search makes this answer too late.
+    return () => {
+      isWanted = false;
+    };
+  }, [address, isMissing]);
+  return { list: (ready ?? got ?? first)?.page, isWaiting: isMissing, failed, retry: () => setProblem(null) };
+}
+
+export function Range({ categories, first }: { categories: Category[]; first: Shown | null }) {
   const filters = readFilters(Object.fromEntries(useSearchParams()));
   const { q, sort } = filters;
   const search = useRef<HTMLInputElement>(null);
   const order = useRef<HTMLSelectElement>(null);
   const timer = useRef<number>(undefined);
+  const { list, isWaiting, failed, retry } = useProducts(filters, first);
 
   // A link or the Back button can change the filters too. Text being typed is left alone.
   useEffect(() => {
@@ -50,7 +75,7 @@ export function Range({ products }: { products: Product[] }) {
     window.clearTimeout(timer.current);
     const { category } = readFilters(Object.fromEntries(new URLSearchParams(window.location.search)));
     // Replaced, not added, so Back doesn't step through every pause in typing.
-    window.history.replaceState(null, "", address(readFilters({ category, q: search.current?.value, sort: order.current?.value })));
+    window.history.replaceState(null, "", shopAddress(readFilters({ category, q: search.current?.value, sort: order.current?.value })));
   };
   const applySoon = () => {
     window.clearTimeout(timer.current);
@@ -64,14 +89,13 @@ export function Range({ products }: { products: Product[] }) {
     apply();
   };
 
-  const shown = filterProducts(products, filters);
-  const categories = [{ slug: "", name: "All" }, ...categoriesOf(products)];
+  const toPage = (page: number) => ({ href: shopAddress({ ...filters, page }), onPick: showTop });
   return (
     <>
       <div className="shop-bar">
         <nav className="cats" aria-label="Categories">
-          {categories.map((c) => (
-            <FilterLink key={c.slug} href={address({ ...filters, category: c.slug })} aria-current={c.slug === filters.category ? "page" : undefined}>
+          {[{ slug: "", name: "All" }, ...categories].map((c) => (
+            <FilterLink key={c.slug} href={shopAddress({ ...filters, category: c.slug, page: 1 })} aria-current={c.slug === filters.category ? "page" : undefined}>
               {c.name}
             </FilterLink>
           ))}
@@ -100,11 +124,20 @@ export function Range({ products }: { products: Product[] }) {
           </form>
         </search>
       </div>
-      <SampleNote products={products} />
-      <div className="shop-listhead">
+      <SampleNote products={list?.products ?? []} />
+      <div className="shop-listhead" id="shop-list">
         <p className="shop-count" role="status">
-          {shown.length} {shown.length === 1 ? "product" : "products"}
-          {q && ` for “${q}”`}
+          {failed ? (
+            failed
+          ) : isWaiting || !list ? (
+            q ? `Searching for “${q}”…` : "Loading…"
+          ) : (
+            <>
+              {list.total} {list.total === 1 ? "product" : "products"}
+              {q && ` for “${q}”`}
+              {list.pages > 1 && `, page ${list.page} of ${list.pages}`}
+            </>
+          )}
         </p>
         <div className="shop-sort">
           <label htmlFor="shop-sort">Sort by</label>
@@ -120,14 +153,35 @@ export function Range({ products }: { products: Product[] }) {
           </svg>
         </div>
       </div>
-      {shown.length > 0 ? (
-        <div className="grid">
-          {shown.map((p) => (
-            <ProductCard key={p.slug} product={p} />
-          ))}
-        </div>
+      {failed ? (
+        <button className="btn" type="button" onClick={retry}>
+          Try again
+        </button>
+      ) : !list ? null : list.total > 0 ? (
+        <>
+          <div className="grid shop-grid" aria-busy={isWaiting}>
+            {list.products.map((p) => (
+              <ProductCard key={p.slug} product={p} />
+            ))}
+          </div>
+          {list.pages > 1 && (
+            <nav className="shop-pages" aria-label="Pages">
+              {list.page > 1 && <FilterLink {...toPage(list.page - 1)}>Previous</FilterLink>}
+              {pageNumbers(list).map((n, i) =>
+                n ? (
+                  <FilterLink key={n} {...toPage(n)} aria-label={`Page ${n}`} aria-current={n === list.page ? "page" : undefined}>
+                    {n}
+                  </FilterLink>
+                ) : (
+                  <span key={`gap ${i}`}>…</span>
+                ),
+              )}
+              {list.page < list.pages && <FilterLink {...toPage(list.page + 1)}>Next</FilterLink>}
+            </nav>
+          )}
+        </>
       ) : (
-        <div className="shop-empty">
+        <div className="shop-empty" aria-busy={isWaiting}>
           <h2>Nothing matches that</h2>
           <p>Try an ingredient, such as cranberry, or see the full range.</p>
           <FilterLink className="btn btn-dark" href="/shop">

@@ -6,6 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { askedPage, Pager } from "../pager";
+import { SearchBox } from "../search-box";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -22,17 +23,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
       <header className="bp-head">
         <h1>Customers</h1>
       </header>
-      <search>
-        <form action="/admin/customers" className="pa-find">
-          <label className="a-label" htmlFor="customers-q">
-            Search
-          </label>
-          <input key={q} className="a-input" id="customers-q" type="search" name="q" defaultValue={q} maxLength={100} placeholder="Name or email" autoComplete="off" enterKeyHint="search" />
-          <button className="a-btn small" type="submit">
-            Search
-          </button>
-        </form>
-      </search>
+      <SearchBox q={q} placeholder="Name or email" />
       {customers.length === 0 ? (
         <div className="bp-empty">
           <h2>No customers here</h2>

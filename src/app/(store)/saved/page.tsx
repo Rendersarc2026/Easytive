@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { PageLoader } from "@/components/PageLoader";
-import { getProducts } from "@/data/shop";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { SavedList } from "./saved-list";
 
@@ -15,13 +12,7 @@ export default function SavedPage() {
       <div className="shop-head">
         <h1>Saved</h1>
       </div>
-      <Suspense fallback={<PageLoader />}>
-        <Saved />
-      </Suspense>
+      <SavedList />
     </div>
   );
-}
-
-async function Saved() {
-  return <SavedList products={await getProducts()} />;
 }

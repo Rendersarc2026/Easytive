@@ -18,7 +18,7 @@ import { customerRoutes } from "./modules/customers/customers.admin.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { meRoutes } from "./modules/me/me.js";
 import { adminOrderRoutes } from "./modules/orders/orders.admin.js";
-import { adminProductRoutes, productRoutes } from "./modules/products/products.routes.js";
+import { adminProductRoutes, catalogueRoutes, productRoutes } from "./modules/products/products.routes.js";
 import { reportRoutes } from "./modules/reports/reports.js";
 import { wishlistRoutes } from "./modules/wishlist/wishlist.js";
 import { emailToFiles, type SendEmail } from "./providers/email.js";
@@ -59,6 +59,7 @@ export function createApp(env: Env, services: StoreServices): Express {
 
   app.use("/api/v1/health", healthRoutes(db));
   app.use("/api/v1/products", productRoutes(db));
+  app.use("/api/v1", catalogueRoutes(db));
   app.use("/api/v1/admin", requireAdmin(db), staffLimits, adminProductRoutes(db), adminOrderRoutes(services), adminCouponRoutes(db), customerRoutes(db), reportRoutes(db));
 
   // Everything below acts for whoever the shop's cookies say is visiting.

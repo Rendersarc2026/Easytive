@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageNumber } from "../../middleware/validate.js";
 
 const text = (max: number) => z.string().trim().max(max);
 const MAX_PAISE = 10_000_000; // Rs. 1,00,000: catches a price typed in paise twice over.
@@ -46,7 +47,18 @@ export const productBody = z.object({
 export type ProductBody = z.infer<typeof productBody>;
 
 export const idParams = z.object({ id: z.uuid() });
-export const slugParams = z.object({ slug: z.string().max(140).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/) });
+const slug = z.string().max(140).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const slugParams = z.object({ slug });
+
+/** One page of the shop. `slugs` asks for those products instead, in that order. */
+export const shopQuery = z.object({
+  q: text(80).default(""),
+  category: slug.optional(),
+  sort: z.enum(["featured", "price-low", "price-high"]).default("featured"),
+  page: pageNumber,
+  slugs: z.string().max(4_000).transform((s) => s.split(",")).pipe(z.array(slug).max(24)).optional(),
+});
+export type ShopQuery = z.output<typeof shopQuery>;
 
 export const imageBody = z.object({
   // Same shape as src/lib/media-path.ts, without videos.

@@ -1,17 +1,15 @@
-import request from "supertest";
 import { afterAll, expect, test } from "vitest";
 import { seed } from "../prisma/seed-data.js";
-import { app, db } from "./helpers.js";
+import { db } from "./helpers.js";
 
 afterAll(() => db.$disconnect());
-const samples = async () =>
-  ((await request(app).get("/api/v1/products")).body.products as { slug: string; name: string; isSample: boolean; ingredients: { dose: string }[] }[]).filter((p) => p.isSample);
+const samples = () => db.product.findMany({ where: { slug: { in: ["kidney-stone", "uti", "uric-acid", "sleep", "prostate"] }, isActive: true, isSample: true }, orderBy: { position: "asc" } });
 
 test("adds the five jars, all marked as samples, with no invented doses", async () => {
   await seed(db);
   const list = await samples();
   expect(list.map((p) => p.name)).toEqual(["Kidney Stone", "UTI", "Uric Acid", "Sleep", "Prostate"]);
-  expect(list.flatMap((p) => p.ingredients).every((i) => i.dose === "")).toBe(true);
+  expect(list.flatMap((p) => p.ingredients as { dose: string }[]).every((i) => i.dose === "")).toBe(true);
 });
 
 test("running it again changes nothing: no copies, no lost edits, no extra stock", async () => {

@@ -6,16 +6,24 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 30 December 2026: no page loads a full list
+
+- **Shop:** search, category, sort and pages (12 products) are worked out by the database. `GET /api/v1/products` takes `q`, `category`, `sort`, `page`, or `slugs` for named products, and answers with small cards instead of full products. The server sends the first list with the page; after that the browser asks the API once for each search or choice. Searches are never kept in the site's cache, because visitors can type anything.
+- **Saved:** asks only for the saved products, 12 at a time. **Home** and the product pages' build step use the first page of the shop. **Sitemap:** new `GET /api/v1/sitemap` with only addresses and dates. New `GET /api/v1/categories`.
+- **Admin:** Orders and Customers search as you type, through the API; their Search buttons are gone. Staff is paged too.
+- Checked with 1,000 temporary products: 12 cards and about 2 kB for each search, 3 to 4 ms in the database.
+- Still reads everything, on purpose: the sitemap (addresses only) and the accountant's file.
+
 ## 30 December 2026: pages in the admin tables
 
 - Orders, Customers, Products, Coupons, both Sales tables and each product's stock changes show 20 rows a page, with numbered links. The database picks the rows: the API answers `?page=` with one page plus `page`, `pages` and `total`. A page past the end gives the last one.
 - `GET /admin/sales` takes `productsPage` and `daysPage`; `days` and `products` are now `{ rows, page, pages, total }`. New: `GET /admin/coupons/:id`, `GET /admin/categories`. `GET /admin/orders` no longer takes `before`.
 - The product list also returns the ten emptiest packs and how many are low in all, so the dashboard no longer loads every product. Stock changes are no longer cut off at 50.
-- Not paged: the Journal (loads more from the server while scrolling), the Staff list, and the tables inside one order.
+- Not paged: the Journal (loads more from the server while scrolling) and the tables inside one order.
 
 ## 30 December 2026: shop search and sort without a button
 
-- The "Show" button is gone. Search applies 0.3 seconds after typing stops (a debounce) or on Enter; sort and category apply at once. The list is filtered in the browser, and the address still holds the filters, so links and Back work.
+- The "Show" button is gone. Search applies 0.3 seconds after typing stops (a debounce) or on Enter; sort and category apply at once. The address still holds the filters, so links and Back work.
 - Without JavaScript, search needs Enter and sort only applies with it.
 - New look: a round search box with an icon and a clear button, and the sort beside the product count.
 

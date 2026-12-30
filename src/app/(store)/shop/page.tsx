@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/PageLoader";
-import { getProducts } from "@/data/shop";
+import { getCategories, getProductPage } from "@/data/shop";
+import { readFilters, shopAddress } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { siteOpenGraph } from "@/lib/site";
 import { Range } from "./range";
 
 // Category, search and sort live in the address (/shop?category=night&sort=price-low),
-// so a filtered list can be shared. range.tsx changes it as the visitor types or picks.
+// so a filtered list can be shared. range.tsx changes it as the visitor
+// types or picks, and asks the API for one page of what matches.
 
 export const metadata: Metadata = {
   title: "Shop",
@@ -34,8 +36,13 @@ export default function ShopPage({ searchParams }: PageProps<"/shop">) {
   );
 }
 
+/** Pages further in are asked for by the browser. Robots could otherwise fill the cache with them. */
+const PAGES_KEPT = 100;
+
 async function Products({ searchParams }: { searchParams: PageProps<"/shop">["searchParams"] }) {
-  // Waiting for the filters lets the server send the filtered list, not the full one first.
-  const [products] = await Promise.all([getProducts(), searchParams]);
-  return <Range products={products} />;
+  const [categories, filters] = [await getCategories(), readFilters(await searchParams)];
+  const { category, q, sort, page } = filters;
+  // A search is asked for by the browser too: see getProductPage.
+  const here = !q && page <= PAGES_KEPT && (!category || categories.some((c) => c.slug === category));
+  return <Range categories={categories} first={here ? { address: shopAddress(filters), page: await getProductPage(category, sort, page) } : null} />;
 }
