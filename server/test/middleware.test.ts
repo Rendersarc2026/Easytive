@@ -49,6 +49,13 @@ describe("endpoint", () => {
     expect(JSON.stringify(res.body.error.details)).toContain("price");
   });
 
+  test("rejects text with a null character, which the database can't store", async () => {
+    const items = appWith((r) => void r.post("/n", endpoint({ query: z.object({ q: z.string().optional() }), body: z.object({ a: z.looseObject({}).optional() }) }, (_input, _req, res) => void res.json({ ok: true }))));
+    expect((await request(items).post("/n?q=a%00b").send({})).body.error?.details).toEqual([{ path: "query.q", message: "Contains a character that can’t be used." }]);
+    expect((await request(items).post("/n").send({ a: { b: ["fine", "\u0000"] } })).body.error?.details[0].path).toBe("body.a.b.1");
+    expect((await request(items).post("/n").send({ a: { b: "\\u0000" } })).status).toBe(200); // typed out, it is ordinary text
+  });
+
   test("rejects input on a route that declares none", async () => {
     expect((await request(app).get("/plain?debug=1")).status).toBe(400);
     expect((await request(app).get("/plain")).status).toBe(200);

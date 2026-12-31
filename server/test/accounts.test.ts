@@ -189,6 +189,7 @@ describe("saved addresses", () => {
     for (const bad of [{ phone: "12345" }, { phone: "5876543210" }, { pincode: "012345" }, { pincode: "6820" }, { stateCode: "99" }, { fullName: "" }, { line1: " " }, { city: "" }]) {
       await browser.post("/addresses", { ...address, ...bad }).expect(400);
     }
+    expect((await browser.post("/addresses", { ...address, pincode: "682 001" }).expect(201)).body.addresses[0].pincode).toBe("682001");
     for (const phone of ["+91 98765 43210", "09876543210", "98765-43210"]) {
       expect((await browser.post("/addresses", { ...address, phone }).expect(201)).body.addresses[0].phone).toBe("9876543210");
     }

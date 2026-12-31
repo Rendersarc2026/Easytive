@@ -27,16 +27,16 @@ async function LoginCard({ searchParams }: { searchParams: Promise<{ error?: str
       <span className="brand">Easytive</span>
       <form action={login} className="a-form">
         <div className="a-field">
-          <label className="a-label" htmlFor="email">
+          <label className="a-label" htmlFor="login-email">
             Email
           </label>
-          <input className="a-input" id="email" name="email" type="email" required autoFocus autoComplete="username" maxLength={254} />
+          <input className="a-input" id="login-email" name="email" type="email" required autoFocus autoComplete="username" maxLength={254} />
         </div>
         <div className="a-field">
-          <label className="a-label" htmlFor="password">
+          <label className="a-label" htmlFor="login-password">
             Password
           </label>
-          <input className="a-input" id="password" name="password" type="password" required autoComplete="current-password" maxLength={128} />
+          <input className="a-input" id="login-password" name="password" type="password" required autoComplete="current-password" maxLength={128} />
         </div>
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </form>

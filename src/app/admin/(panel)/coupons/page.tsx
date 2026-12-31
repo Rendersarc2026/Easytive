@@ -66,14 +66,14 @@ export default async function CouponsPage({ searchParams }: PageProps<"/admin/co
                       {c.code}
                     </Link>
                   </th>
-                  <td>{discount(c)}</td>
-                  <td>{days(c)}</td>
-                  <td>
+                  <td data-label="Discount">{discount(c)}</td>
+                  <td data-label="Days">{days(c)}</td>
+                  <td data-label="Used">
                     {c.uses}
                     {c.maxUses !== null && ` of ${c.maxUses}`}
                   </td>
-                  <td className="pa-num">{formatPaise(c.givenPaise)}</td>
-                  <td>{couponState(c, now)}</td>
+                  <td data-label="Given" className="pa-num">{formatPaise(c.givenPaise)}</td>
+                  <td data-label="Status">{couponState(c, now)}</td>
                   <td>
                     <RowActions>
                       <RowLink icon="edit" label="Edit" of={c.code} href={`/admin/coupons/${c.id}`} />

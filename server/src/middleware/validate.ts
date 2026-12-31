@@ -10,6 +10,13 @@ export type Input<S extends Schemas> = { params: Part<S["params"]>; query: Part<
 const PARTS = ["params", "query", "body"] as const;
 const NOTHING = z.object({});
 
+/** Where text holds a null character. It is valid JSON, but Postgres can't store or search for it. */
+function nullsIn(value: unknown, path: string): ErrorDetail[] {
+  if (typeof value === "string") return value.includes("\0") ? [{ path, message: "Contains a character that can’t be used." }] : [];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => nullsIn(inner, `${path}.${key}`));
+}
+
 /**
  * Handlers for one route: check params, query and body, then call `handler`
  * with the parsed values. A part with no schema must be empty, and unknown
@@ -27,7 +34,9 @@ export function endpoint<S extends Schemas>(
     const input: Record<string, unknown> = {};
     const details: ErrorDetail[] = [];
     for (const [part, schema] of strict) {
-      const result = await schema.safeParseAsync(req[part] ?? {});
+      const sent: unknown = req[part] ?? {};
+      details.push(...nullsIn(sent, part));
+      const result = await schema.safeParseAsync(sent);
       if (result.success) input[part] = result.data;
       else details.push(...result.error.issues.map((i) => ({ path: [part, ...i.path].join("."), message: i.message })));
     }

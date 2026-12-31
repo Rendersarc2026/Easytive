@@ -102,7 +102,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Money is whole paise. Totals come from `quote` / `placeOrder` in `server/src/modules/checkout`; the browser's figure is only compared, never charged.
 - Only `settle()` (`server/src/modules/orders/settle.ts`) may mark an online order paid, and only with a payment fetched from Razorpay or in a signed webhook. Change stock, status and coupons through `holds.ts`; lock in the order cart, order, packs, coupon.
 - API routes under `/admin` are for owners unless `staffLimits` (`src/middleware/admin-session.ts`) names them.
-- Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page. Row buttons are icons with a tooltip: `RowLink` and `RowButton` (`row-action.tsx`).
+- Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page. Row buttons are icons with a tooltip: `RowLink` and `RowButton` (`row-action.tsx`). Give every `<td>` in a `pa-table` a `data-label`: narrow screens show rows as cards. Make field ids with `useId`; Next.js keeps the last page hidden with its own.
 - Staff move orders through `takeStep` and return money through `sendRefunds` (`server/src/modules/orders/steps.ts`). For "a live order" use `STANDING` (`holds.ts`), never `status === "confirmed"`, which now means "not packed yet".
 - Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
 - An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.
@@ -110,12 +110,11 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
 - Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.
 
-## Store: still open (30 December 2026)
+## Store: still open (31 December 2026)
 
 Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 
 **Phase 2 (bag, saved products, accounts)**
-- Old guest bags and used email links are never cleaned up. Harmless for now; can be built any time.
 - The limit on wrong sign-in tries is kept in memory, so it resets when the API restarts. Fine with one API process; several would need a shared store.
 
 **Phase 3 (checkout and payment)**
@@ -128,6 +127,9 @@ Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 - A refund that later fails at the bank isn't shown in the admin. Can be built now; the real test needs the same public address.
 - The accountant must say whether cancelled and returned orders need a credit note. If so, it has to be built.
 - The return rules in Shop settings are placeholders until the client confirms them.
+
+**Launch (Phase 7)**
+- The API's limits by visitor address trust `X-Forwarded-For` from the proxy on its own machine. The server in front must replace that header, not add to it, or visitors can fake their address. If the site and API end up on different machines, change `trust proxy` in `server/src/app.ts` too.
 
 **Emails**
 - Store emails are only saved as files in `server/.outbox/`; nothing is sent. Real sending, and emails when an order moves or a request is answered, are Phase 5 and need the client's sender email.

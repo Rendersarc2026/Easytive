@@ -26,7 +26,8 @@ const addressFields = {
   line2: text(120),
   city: text(60).min(1),
   stateCode: z.string().refine((code) => Object.hasOwn(STATES, code), "Choose a state."),
-  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "A PIN code has 6 digits."),
+  // Often written 682 001.
+  pincode: z.string().max(12).transform((s) => s.replace(/\s/g, "")).pipe(z.string().regex(/^[1-9]\d{5}$/, "A PIN code has 6 digits.")),
 };
 const stateFits = (a: { pincode: string; stateCode: string }) => pinMatchesState(a.pincode, a.stateCode);
 const wrongState = { path: ["pincode"], message: "This PIN code is not in that state. Check both." };

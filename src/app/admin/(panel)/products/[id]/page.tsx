@@ -100,15 +100,15 @@ function StockHistory({ changes, page, link, isOpen }: { changes: StockChange[];
           <tbody>
             {changes.map((c) => (
               <tr key={c.id}>
-                <td>{when.format(new Date(c.createdAt))}</td>
-                <td>{c.pack}</td>
-                <td>{c.delta > 0 ? `+${c.delta}` : `−${-c.delta}`}</td>
-                <td>{c.stockAfter}</td>
-                <td>
+                <td data-label="When">{when.format(new Date(c.createdAt))}</td>
+                <td data-label="Pack">{c.pack}</td>
+                <td data-label="Change">{c.delta > 0 ? `+${c.delta}` : `−${-c.delta}`}</td>
+                <td data-label="Left">{c.stockAfter}</td>
+                <td data-label="Why">
                   {REASONS[c.reason] ?? c.reason}
                   {c.note && `: ${c.note}`}
                 </td>
-                <td>{c.by ?? "System"}</td>
+                <td data-label="By">{c.by ?? "System"}</td>
               </tr>
             ))}
           </tbody>

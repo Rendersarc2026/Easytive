@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { AdminProduct } from "@/data/shop-admin";
 import { faqsToText, ingredientsToText, STOCK_REASONS, toRupees } from "@/lib/product-form";
 import { PhotoField } from "../photo-field";
@@ -45,13 +45,14 @@ function Packs({ variants }: { variants: AdminProduct["variants"] }) {
 }
 
 export function ProductForm({ product: p, categories }: { product?: AdminProduct; categories: string[] }) {
+  const listId = useId();
   return (
     <StayForm action={saveProduct} label={p ? "Save product" : "Add product"} busy="Saving…">
       {p && <input type="hidden" name="id" value={p.id} />}
       <div className="a-grid2 even">
         <TextField name="name" label="Name" value={p?.name} required max={120} />
-        <TextField name="category" label="Category" value={p?.category.name} required max={60} list="p-categories" hint="Pick one, or type a new name to add it." />
-        <datalist id="p-categories">
+        <TextField name="category" label="Category" value={p?.category.name} required max={60} list={listId} hint="Pick one, or type a new name to add it." />
+        <datalist id={listId}>
           {categories.map((c) => (
             <option key={c} value={c} />
           ))}
@@ -126,6 +127,7 @@ export function StockCount({ stock, lowStockAt }: { stock: number; lowStockAt: n
 }
 
 export function PhotoForm({ productId }: { productId: string }) {
+  const photoId = useId();
   // A new key after each upload gives the picker a clean start.
   const [round, setRound] = useState(0);
   const upload: Action = async (state, fd) => {
@@ -136,7 +138,7 @@ export function PhotoForm({ productId }: { productId: string }) {
   return (
     <StayForm action={upload} label="Add photo" busy="Uploading…" clear>
       <input type="hidden" name="id" value={productId} />
-      <PhotoField key={round} current="" id="p-photo" label="New photo" required missingText="Choose a photo." />
+      <PhotoField key={round} current="" id={photoId} label="New photo" required missingText="Choose a photo." />
       <TextField name="alt" label="What the photo shows" max={200} hint="Read out to people who can't see it, such as: A grey jar with a white label." />
     </StayForm>
   );

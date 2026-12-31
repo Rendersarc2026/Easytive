@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
 import { ProductCard, SampleNote } from "@/components/shop/ProductCard";
 import type { ProductPage } from "@/data/shop";
 import { readFilters, shopAddress, SORTS, type Category, type Filters } from "@/lib/catalogue";
@@ -69,7 +69,6 @@ export function Range({ categories, first }: { categories: Category[]; first: Sh
     if (search.current && search.current !== document.activeElement) search.current.value = q;
     if (order.current) order.current.value = sort;
   }, [q, sort]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const apply = () => {
     window.clearTimeout(timer.current);
@@ -81,6 +80,15 @@ export function Range({ categories, first }: { categories: Category[]; first: Sh
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(apply, TYPING_PAUSE_MS);
   };
+
+  // On a slow phone, typing can start before this code is here to hear it.
+  const catchUp = useEffectEvent(() => {
+    if (search.current === document.activeElement && search.current?.value.trim() !== q) applySoon();
+  });
+  useEffect(() => {
+    catchUp();
+    return () => window.clearTimeout(timer.current);
+  }, []);
 
   const clear = () => {
     if (!search.current) return;

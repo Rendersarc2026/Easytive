@@ -107,17 +107,17 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                       {o.number}
                     </Link>
                   </th>
-                  <td>{when.format(new Date(o.createdAt))}</td>
-                  <td>
+                  <td data-label="Placed">{when.format(new Date(o.createdAt))}</td>
+                  <td data-label="Customer">
                     {o.fullName}, {o.city}
                   </td>
-                  <td>{o.count}</td>
-                  <td className="pa-num">{formatPaise(o.totalPaise)}</td>
-                  <td>
+                  <td data-label="Packs">{o.count}</td>
+                  <td data-label="Total" className="pa-num">{formatPaise(o.totalPaise)}</td>
+                  <td data-label="Status">
                     {STATUSES[o.status]}
                     {o.requested && <small>{o.requested === "cancel" ? "Asked to cancel" : "Asked to return"}</small>}
                   </td>
-                  <td>
+                  <td data-label="Payment">
                     <span className={o.refundDue ? "pa-count out" : undefined}>{paymentLabel(o)}</span>
                   </td>
                   <td>

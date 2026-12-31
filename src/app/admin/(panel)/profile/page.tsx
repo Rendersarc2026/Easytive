@@ -36,23 +36,23 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           )}
           <form action={changePassword} className="a-form" style={{ maxWidth: 420 }}>
             <div className="a-field">
-              <label className="a-label" htmlFor="current">
+              <label className="a-label" htmlFor="profile-current">
                 Current password
               </label>
-              <input className="a-input" id="current" name="current" type="password" required autoComplete="current-password" maxLength={128} />
+              <input className="a-input" id="profile-current" name="current" type="password" required autoComplete="current-password" maxLength={128} />
             </div>
             <div className="a-field">
-              <label className="a-label" htmlFor="password">
+              <label className="a-label" htmlFor="profile-password">
                 New password
               </label>
-              <input className="a-input" id="password" name="password" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
+              <input className="a-input" id="profile-password" name="password" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
               <span className="a-cardhint">{passwordHint}</span>
             </div>
             <div className="a-field">
-              <label className="a-label" htmlFor="confirm">
+              <label className="a-label" htmlFor="profile-confirm">
                 New password again
               </label>
-              <input className="a-input" id="confirm" name="confirm" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
+              <input className="a-input" id="profile-confirm" name="confirm" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
             </div>
             <div className="a-actions">
               <button className="a-btn" type="submit">

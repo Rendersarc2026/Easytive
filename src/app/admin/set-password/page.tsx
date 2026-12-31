@@ -25,17 +25,17 @@ async function Card({ searchParams }: { searchParams: Promise<{ error?: string }
       </p>
       <form action={changePassword} className="a-form">
         <div className="a-field">
-          <label className="a-label" htmlFor="password">
+          <label className="a-label" htmlFor="first-password">
             New password
           </label>
-          <input className="a-input" id="password" name="password" type="password" required autoFocus autoComplete="new-password" minLength={12} maxLength={128} />
+          <input className="a-input" id="first-password" name="password" type="password" required autoFocus autoComplete="new-password" minLength={12} maxLength={128} />
           <span className="a-cardhint">{passwordHint}</span>
         </div>
         <div className="a-field">
-          <label className="a-label" htmlFor="confirm">
+          <label className="a-label" htmlFor="first-confirm">
             New password again
           </label>
-          <input className="a-input" id="confirm" name="confirm" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
+          <input className="a-input" id="first-confirm" name="confirm" type="password" required autoComplete="new-password" minLength={12} maxLength={128} />
         </div>
         <button className="a-btn" type="submit">
           Save password

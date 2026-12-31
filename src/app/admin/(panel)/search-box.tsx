@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 
 const TYPING_PAUSE_MS = 300;
 
@@ -17,7 +17,6 @@ export function SearchBox({ q, placeholder }: { q: string; placeholder: string }
   useEffect(() => {
     if (box.current && box.current !== document.activeElement) box.current.value = q;
   }, [q]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const search = () => {
     window.clearTimeout(timer.current);
@@ -29,6 +28,18 @@ export function SearchBox({ q, placeholder }: { q: string; placeholder: string }
     else query.delete("q");
     router.replace(`${path}${query.size ? `?${query}` : ""}`, { scroll: false });
   };
+  const searchSoon = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(search, TYPING_PAUSE_MS);
+  };
+  // On a slow phone, typing can start before this code is here to hear it.
+  const catchUp = useEffectEvent(() => {
+    if (box.current === document.activeElement && box.current?.value.trim() !== q) searchSoon();
+  });
+  useEffect(() => {
+    catchUp();
+    return () => window.clearTimeout(timer.current);
+  }, []);
   return (
     <search>
       <form
@@ -47,10 +58,7 @@ export function SearchBox({ q, placeholder }: { q: string; placeholder: string }
           id={id}
           type="search"
           defaultValue={q}
-          onChange={() => {
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(search, TYPING_PAUSE_MS);
-          }}
+          onChange={searchSoon}
           maxLength={100}
           placeholder={placeholder}
           autoComplete="off"

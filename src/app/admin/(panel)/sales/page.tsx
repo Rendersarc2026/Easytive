@@ -104,8 +104,8 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                         <th scope="row">
                           {p.name}, {p.packName}
                         </th>
-                        <td>{p.quantity}</td>
-                        <td className="pa-num">{formatPaise(p.paise)}</td>
+                        <td data-label="Packs sold">{p.quantity}</td>
+                        <td data-label="Sales" className="pa-num">{formatPaise(p.paise)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -128,8 +128,8 @@ export default async function SalesPage({ searchParams }: PageProps<"/admin/sale
                     {s.days.rows.map((d) => (
                       <tr key={d.day}>
                         <th scope="row">{show(d.day)}</th>
-                        <td>{d.orders}</td>
-                        <td className="pa-num">{formatPaise(d.paise)}</td>
+                        <td data-label="Orders">{d.orders}</td>
+                        <td data-label="Sales" className="pa-num">{formatPaise(d.paise)}</td>
                       </tr>
                     ))}
                   </tbody>

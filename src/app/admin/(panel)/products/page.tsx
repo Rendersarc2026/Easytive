@@ -68,8 +68,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     </Link>
                     {p.isSample && <small>Sample</small>}
                   </th>
-                  <td>{p.category.name}</td>
-                  <td>
+                  <td data-label="Category">{p.category.name}</td>
+                  <td data-label="Packs">
                     {p.variants.map((v) => (
                       <div className="pa-line" key={v.id}>
                         <span>{v.name}</span>
@@ -78,7 +78,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                       </div>
                     ))}
                   </td>
-                  <td>{p.isLive ? "Showing" : "Hidden"}</td>
+                  <td data-label="Shop">{p.isLive ? "Showing" : "Hidden"}</td>
                   <td>
                     <RowActions>
                       <RowLink icon="edit" label="Edit" of={p.name} href={`/admin/products/${p.id}`} />

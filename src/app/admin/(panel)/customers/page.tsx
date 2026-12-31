@@ -52,9 +52,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                     {c.name}
                     {c.isBlocked && <small>Blocked</small>}
                   </th>
-                  <td>{c.email}</td>
-                  <td>{c.hasAccount ? "Yes" : "Guest"}</td>
-                  <td>
+                  <td data-label="Email">{c.email}</td>
+                  <td data-label="Account">{c.hasAccount ? "Yes" : "Guest"}</td>
+                  <td data-label="Orders">
                     {c.lastOrderAt ? (
                       <Link href={`/admin/orders?${new URLSearchParams({ customer: c.email })}`} prefetch={false} aria-label={`See the orders of ${c.name}`}>
                         {c.orders}
@@ -63,8 +63,8 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                       0
                     )}
                   </td>
-                  <td className="pa-num">{formatPaise(c.spentPaise)}</td>
-                  <td>{c.lastOrderAt ? day.format(new Date(c.lastOrderAt)) : "-"}</td>
+                  <td data-label="Spent" className="pa-num">{formatPaise(c.spentPaise)}</td>
+                  <td data-label="Last order">{c.lastOrderAt ? day.format(new Date(c.lastOrderAt)) : "-"}</td>
                   <td>
                     <RowActions>
                       {c.lastOrderAt && <RowLink icon="orders" label="See orders" of={c.name} href={`/admin/orders?${new URLSearchParams({ customer: c.email })}`} />}

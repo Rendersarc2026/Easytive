@@ -73,13 +73,13 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
               <tbody>
                 {order.items.map((i) => (
                   <tr key={i.variantId}>
-                    <td>
+                    <td data-label="Item">
                       {i.name}, {i.packName}
                     </td>
-                    <td>{order.skus[i.variantId]}</td>
-                    <td className="pa-num">{formatPaise(i.unitPricePaise)}</td>
-                    <td>{i.quantity}</td>
-                    <td className="pa-num">{formatPaise(i.quantity * i.unitPricePaise)}</td>
+                    <td data-label="SKU">{order.skus[i.variantId]}</td>
+                    <td data-label="Price" className="pa-num">{formatPaise(i.unitPricePaise)}</td>
+                    <td data-label="Quantity">{i.quantity}</td>
+                    <td data-label="Amount" className="pa-num">{formatPaise(i.quantity * i.unitPricePaise)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -160,14 +160,14 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
                 <tbody>
                   {order.payments.map((p) => (
                     <tr key={p.id}>
-                      <td>
+                      <td data-label="Status">
                         {PAYMENTS[p.status] ?? p.status}
                         {p.refundId && ` (${p.refundId})`}
                       </td>
-                      <td className="pa-num">{formatPaise(p.amountPaise)}</td>
-                      <td>{p.method || "-"}</td>
-                      <td>{p.providerPaymentId ?? "-"}</td>
-                      <td>{p.providerOrderId ?? "-"}</td>
+                      <td data-label="Amount" className="pa-num">{formatPaise(p.amountPaise)}</td>
+                      <td data-label="Method">{p.method || "-"}</td>
+                      <td data-label="Razorpay payment">{p.providerPaymentId ?? "-"}</td>
+                      <td data-label="Razorpay order">{p.providerOrderId ?? "-"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -189,9 +189,9 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
               <tbody>
                 {order.events.map((e) => (
                   <tr key={e.id}>
-                    <td>{when.format(new Date(e.createdAt))}</td>
-                    <td>{eventLabel(e)}</td>
-                    <td>{e.by ?? "-"}</td>
+                    <td data-label="When">{when.format(new Date(e.createdAt))}</td>
+                    <td data-label="What happened">{eventLabel(e)}</td>
+                    <td data-label="By">{e.by ?? "-"}</td>
                   </tr>
                 ))}
               </tbody>

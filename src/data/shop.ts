@@ -52,9 +52,13 @@ export async function getSitemapProducts(): Promise<{ slug: string; updatedAt: s
   return (await read<{ products: { slug: string; updatedAt: string }[] }>("/sitemap"))!.products;
 }
 
+/** Anything else in the address (/shop/UTI) is no product. The API would call it a bad request, not a missing page. */
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 export async function getProduct(slug: string): Promise<Product | undefined> {
   "use cache";
   cacheLife(life);
   cacheTag("catalogue");
+  if (!SLUG.test(slug) || slug.length > 140) return undefined;
   return (await read<{ product: Product }>(`/products/${encodeURIComponent(slug)}`))?.product;
 }

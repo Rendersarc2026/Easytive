@@ -5,7 +5,7 @@ import { useRef, type ReactNode } from "react";
 /**
  * Shows `text` over its button, on hover or keyboard focus. A popover, so a
  * table that scrolls sideways can't cut it off. It repeats the button's own
- * name, so screen readers skip it. Touch screens don't show it.
+ * name, so screen readers skip it. Touch screens have no hover, so there the words stand in the button (data-tip, admin.css).
  */
 export function Tip({ text, children }: { text: string; children: ReactNode }) {
   const box = useRef<HTMLSpanElement>(null);

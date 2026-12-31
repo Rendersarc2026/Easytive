@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentProps, type ReactNode, type SubmitEvent } from "react";
+import { useId, useRef, useState, type ComponentProps, type ReactNode, type SubmitEvent } from "react";
 import { EyeIcon } from "@/components/shop/icons";
 import { ShopError } from "@/lib/shop-client";
 
@@ -45,7 +45,8 @@ export function ShopForm({ send, label, busy, disabled = false, children }: { se
 type FieldProps = Omit<ComponentProps<"input">, "id"> & { name: string; label: string; hint?: string; problem?: string; options?: [string, string][]; /** A button that sits inside the box, at its end. */ inside?: ReactNode };
 
 export function Field({ name, label, hint, problem, options, inside, ...input }: FieldProps) {
-  const id = `f-${name}`;
+  // Unique on the page: Next.js keeps the last page hidden, with its own fields of the same name.
+  const id = useId();
   const described = [hint && `${id}-hint`, problem && `${id}-problem`].filter(Boolean).join(" ") || undefined;
   const shared = { id, name, "aria-describedby": described, "aria-invalid": problem ? true : undefined };
   return (

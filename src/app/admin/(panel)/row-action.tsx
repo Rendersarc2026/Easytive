@@ -16,7 +16,7 @@ export function RowActions({ children }: { children: ReactNode }) {
 }
 
 export function RowLink({ icon, label, of, href, newTab }: Shared & { href: string; newTab?: boolean }) {
-  const shared = { className: "bp-icon pa-icon", "aria-label": `${label}: ${of}`, children: <Icon name={icon} /> };
+  const shared = { className: "bp-icon pa-icon", "aria-label": `${label}: ${of}`, "data-tip": label, children: <Icon name={icon} /> };
   return <Tip text={label}>{newTab ? <a {...shared} href={href} target="_blank" rel="noreferrer" /> : <Link {...shared} href={href} prefetch={false} />}</Tip>;
 }
 

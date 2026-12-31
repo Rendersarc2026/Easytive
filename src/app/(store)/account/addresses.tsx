@@ -110,7 +110,7 @@ export function AddressFields({ address: a, problems, onPincode }: { address?: A
       <Field name="line2" label="Area or landmark" maxLength={120} autoComplete="address-line2" defaultValue={a?.line2} problem={problems.line2} />
       <Field name="city" label="City or town" required maxLength={60} autoComplete="address-level2" defaultValue={a?.city} problem={problems.city} />
       <Field name="stateCode" label="State" required options={states} defaultValue={a?.stateCode} problem={problems.stateCode} />
-      <Field name="pincode" label="PIN code" required maxLength={6} inputMode="numeric" autoComplete="postal-code" defaultValue={a?.pincode} problem={problems.pincode} onChange={onPincode && ((e) => onPincode(e.currentTarget.value.trim()))} />
+      <Field name="pincode" label="PIN code" required maxLength={12} inputMode="numeric" autoComplete="postal-code" defaultValue={a?.pincode} problem={problems.pincode} onChange={onPincode && ((e) => onPincode(e.currentTarget.value.replace(/\s/g, "")))} />
     </>
   );
 }

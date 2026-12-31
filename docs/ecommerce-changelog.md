@@ -6,6 +6,28 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 31 December 2026: full check of phases 0 to 4 (bugs, security, phones)
+
+**Bugs fixed**
+- Text typed in a search before the page was ready was ignored (slow phones). Shop and admin.
+- `/shop/UTI`, or any address no product could have, said the shop didn't load. It is now a normal "page doesn't exist".
+- A PIN code typed as "682 001" was cut off and refused.
+- Fields on different pages shared ids. Next.js keeps the last page hidden, so a label could point at a hidden box.
+
+**Security**
+- Text with a null character made the API answer 500. Every route now refuses it (`validate.ts`).
+- `npm audit` is clean in both packages: `semver`, `eslint` tools, and `effect` and `mysql2` (only used by Prisma's command line, pinned under `overrides` in `server/package.json`; remove them once Prisma 7 ships newer ones).
+- Tried and refused: all 27 admin routes as a stranger, a customer and staff; another customer's address and orders; requests from other websites; invented prices and quantities; unsigned payment messages; a text file posing as a photo.
+
+**Phones and tablets**
+- Admin tables become cards when there is no room for columns (`@container` in `admin.css`, names from `data-label`). Status, amounts and buttons used to be off the side of the screen.
+- Row buttons show their words on touch screens, which have no hover.
+- At 320 px, checkout, admin sign-in and the product page's photo form no longer run off the side.
+
+**Checked** on a 390 px touch screen: guest bag, sign-up, address, coupon, a Razorpay test payment (paid, failed, closed), invoice, cancel and return requests, packing to refund; and products, stock, photos, settings, staff, sales and journal. Every page also at 320 and 820 px. 239 API tests and 32 site tests.
+
+**Not checked:** Razorpay's own webhooks (they need a public address), real phones, and Safari.
+
 ## 30 December 2026: icon buttons, and rows on every list
 
 - The buttons in the admin's lists are icons, with a tooltip on hover or keyboard focus (`src/app/admin/tip.tsx`, `icons.tsx`, `row-action.tsx`). Staff and Journal use them too. New ones: See orders (Customers), Open in shop (Products), View order (Orders).

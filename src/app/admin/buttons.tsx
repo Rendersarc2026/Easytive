@@ -70,7 +70,7 @@ export function ConfirmButton({
   const { pending } = useFormStatus();
 
   const button = (
-    <button type="button" className={className} command="show-modal" commandfor={id} disabled={pending} aria-label={name ?? tip}>
+    <button type="button" className={className} command="show-modal" commandfor={id} disabled={pending} aria-label={name ?? tip} data-tip={tip}>
       {pending ? pendingLabel : children}
     </button>
   );
