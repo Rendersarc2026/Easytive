@@ -10,12 +10,19 @@ export type Input<S extends Schemas> = { params: Part<S["params"]>; query: Part<
 const PARTS = ["params", "query", "body"] as const;
 const NOTHING = z.object({});
 
-/** Where text holds a null character. It is valid JSON, but Postgres can't store or search for it. */
-function nullsIn(value: unknown, path: string): ErrorDetail[] {
-  if (typeof value === "string") return value.includes("\0") ? [{ path, message: "Contains a character that can’t be used." }] : [];
-  if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([key, inner]) => nullsIn(inner, `${path}.${key}`));
+/** Where the first null character is. It is valid JSON, but Postgres can't store or search for it. */
+function findNull(value: unknown, path: string): string | null {
+  if (typeof value === "string") return value.includes("\0") ? path : null;
+  if (typeof value !== "object" || value === null) return null;
+  for (const [key, inner] of Object.entries(value)) {
+    const found = findNull(inner, `${path}.${key}`);
+    if (found) return found;
+  }
+  return null;
 }
+
+/** Enough to mark every field of a form. A body can hold thousands of mistakes, and the answer must stay small. */
+const MAX_DETAILS = 50;
 
 /**
  * Handlers for one route: check params, query and body, then call `handler`
@@ -34,11 +41,15 @@ export function endpoint<S extends Schemas>(
     const input: Record<string, unknown> = {};
     const details: ErrorDetail[] = [];
     for (const [part, schema] of strict) {
-      const sent: unknown = req[part] ?? {};
-      details.push(...nullsIn(sent, part));
-      const result = await schema.safeParseAsync(sent);
-      if (result.success) input[part] = result.data;
-      else details.push(...result.error.issues.map((i) => ({ path: [part, ...i.path].join("."), message: i.message })));
+      const result = await schema.safeParseAsync(req[part] ?? {});
+      if (!result.success) {
+        details.push(...result.error.issues.slice(0, MAX_DETAILS).map((i) => ({ path: [part, ...i.path].join("."), message: i.message })));
+        continue;
+      }
+      input[part] = result.data;
+      // Only what the schema let through: anything else could be of any size or depth.
+      const path = findNull(result.data, part);
+      if (path) details.push({ path, message: "Contains a character that can’t be used." });
     }
     if (details.length) throw new ApiError(400, "validation_failed", "Some of the information sent is not valid.", details);
     await handler(input as Input<S>, req, res);

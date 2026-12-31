@@ -16,6 +16,7 @@ date, what changed, why, how it was checked, what is open.
 
 **Security**
 - Text with a null character made the API answer 500. Every route now refuses it (`validate.ts`).
+- The first version of that check could be made to send a 100 MB error answer to a 100 kB request. It now looks only at what the schema accepted, and an answer lists at most 50 mistakes.
 - `npm audit` is clean in both packages: `semver`, `eslint` tools, and `effect` and `mysql2` (only used by Prisma's command line, pinned under `overrides` in `server/package.json`; remove them once Prisma 7 ships newer ones).
 - Tried and refused: all 27 admin routes as a stranger, a customer and staff; another customer's address and orders; requests from other websites; invented prices and quantities; unsigned payment messages; a text file posing as a photo.
 
@@ -24,7 +25,7 @@ date, what changed, why, how it was checked, what is open.
 - Row buttons show their words on touch screens, which have no hover.
 - At 320 px, checkout, admin sign-in and the product page's photo form no longer run off the side.
 
-**Checked** on a 390 px touch screen: guest bag, sign-up, address, coupon, a Razorpay test payment (paid, failed, closed), invoice, cancel and return requests, packing to refund; and products, stock, photos, settings, staff, sales and journal. Every page also at 320 and 820 px. 239 API tests and 32 site tests.
+**Checked** on a 390 px touch screen: guest bag, sign-up, address, coupon, a Razorpay test payment (paid, failed, closed), invoice, cancel and return requests, packing to refund; and products, stock, photos, settings, staff, sales and journal. Every page also at 320 and 820 px. 240 API tests and 32 site tests.
 
 **Not checked:** Razorpay's own webhooks (they need a public address), real phones, and Safari.
 

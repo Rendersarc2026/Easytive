@@ -56,6 +56,21 @@ describe("endpoint", () => {
     expect((await request(items).post("/n").send({ a: { b: "\\u0000" } })).status).toBe(200); // typed out, it is ordinary text
   });
 
+  test("answers a hostile body with a short error", async () => {
+    const app = express();
+    app.use(express.json({ limit: "100kb" }));
+    app.post("/n", endpoint({ body: z.object({ a: z.array(z.string()).optional() }) }, (_input, _req, res) => void res.json({ ok: true })));
+    app.use(errorHandler);
+    const nulls = Array<string>(5_000).fill("\0");
+    for (const body of [{ ["k".repeat(20_000)]: nulls }, { a: nulls }, { a: Array<number>(20_000).fill(1) }]) {
+      const res = await request(app).post("/n").send(body);
+      expect(res.status).toBe(400);
+      expect(res.text.length).toBeLessThan(25_000);
+    }
+    const deep = await request(app).post("/n").type("json").send(`{"x":${"[".repeat(45_000)}${"]".repeat(45_000)}}`);
+    expect(deep.status).toBe(400);
+  });
+
   test("rejects input on a route that declares none", async () => {
     expect((await request(app).get("/plain?debug=1")).status).toBe(400);
     expect((await request(app).get("/plain")).status).toBe(200);
