@@ -112,7 +112,7 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - Prisma owns the `shop` schema only; `easytive` stays under `db/migrations`. Each new table needs `@@schema("shop")`, `is_active`, and `ENABLE ROW LEVEL SECURITY` added to its migration by hand (`test/database.test.ts` fails otherwise).
 - Keep `prisma`, `@prisma/client` and `@prisma/adapter-pg` on the same exact 7.10.x version; npm's `latest` tags mix 7 and 8.
 
-## Store: still open (31 December 2026)
+## Store: still open (2 January 2027)
 
 Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 
@@ -132,8 +132,12 @@ Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 **Launch (Phase 7)**
 - The API's limits by visitor address trust `X-Forwarded-For` from the proxy on its own machine. The server in front must replace that header, not add to it, or visitors can fake their address. If the site and API end up on different machines, change `trust proxy` in `server/src/app.ts` too.
 
-**Emails**
-- Store emails are only saved as files in `server/.outbox/`; nothing is sent. Real sending needs the client's sender email.
+**Phase 5 (shipping and messages): on hold until the client sends their details**
 
-**Phase 5 (shipping and messages)**
-- Part 1, order emails, the message log and "Track my order", is built. Shiprocket and WhatsApp are not: they need the client's accounts. The client hasn't confirmed the "Track my order" page yet.
+Part 1 is built: order emails, the message log, "Track my order", refunds the bank sends back. Left:
+- **Real emails.** Now only saved as files in `server/.outbox/`. Needs: the sender address, access to the domain's DNS, and a choice of email service.
+- **Shiprocket:** PIN check, sending orders, courier and tracking number, label, manifest, pickup, live tracking, failed delivery, return pickup. Needs: the client's account with KYC done, then an API user. Until then staff type the courier and tracking number by hand.
+- **WhatsApp:** order messages, customer consent, confirming or cancelling cash orders, auto-reply, email as the fallback. Needs: a Meta Business account, a phone number, approved templates. Use `shop.message_log` (`channel`).
+- **A public address** for messages from Shiprocket, WhatsApp and Razorpay (`refund.failed` is tested only with ones we sign ourselves). Ask the user before opening one.
+- **The client's word** on the "Track my order" page (`/track`), ordering without an account, and whether to offer cash on delivery.
+- Done when one test order goes from payment to label to delivered, with its messages logged.
