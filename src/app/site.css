@@ -49,7 +49,7 @@ em { font-style: italic; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .link {
   display: inline-flex; align-items: center; gap: 10px; font-size: 0.7rem; letter-spacing: 0.24em; text-transform: uppercase;
-  padding-bottom: 4px; border-bottom: 1px solid currentColor; white-space: nowrap; background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer;
+  padding-bottom: 4px; border-bottom: 1px solid currentColor; white-space: nowrap; background: none; border-top: 0; border-inline: 0; cursor: pointer;
 }
 .link svg, .btn svg { width: 15px; height: 10px; }
 .btn {
@@ -64,9 +64,9 @@ em { font-style: italic; }
 .btn-light:hover { background: transparent; color: var(--white); }
 .shead { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px 48px; flex-wrap: wrap; margin-bottom: clamp(28px, 3.2vw, 48px); }
 .shead h2 { font-size: var(--t-h2); }
-.shead .r { display: grid; gap: 14px; justify-items: end; text-align: right; max-width: 40ch; }
+.shead .r { display: grid; gap: 14px; justify-items: end; text-align: end; max-width: 40ch; }
 .shead .r p { color: var(--muted); font-size: 0.9rem; }
-@media (max-width: 760px) { .shead .r { justify-items: start; text-align: left; } }
+@media (max-width: 760px) { .shead .r { justify-items: start; text-align: start; } }
 
 /* header */
 header.site { position: sticky; top: 0; z-index: 50; background: var(--bg); transition: box-shadow 0.3s, background-color 0.3s, backdrop-filter 0.3s; }
@@ -87,6 +87,10 @@ header.site.lined {
 .hbar nav a { color: var(--muted); white-space: nowrap; transition: color 0.15s; }
 .hbar nav a:hover { color: #000; text-decoration: none; }
 .hbar nav a.on { color: #000; }
+/* The other language's name, at the end of the bar (components/HeaderBar.tsx). */
+.hbar-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: clamp(8px, 1.4vw, 20px); }
+.lang-switch { padding: 8px 0; font-size: 0.8rem; line-height: 1.4; color: var(--muted); white-space: nowrap; transition: color 0.15s; }
+.lang-switch:hover { color: #000; }
 .logo svg { height: 20px; width: auto; display: block; color: var(--ink); }
 .menu-btn { display: none; }
 @media (max-width: 900px) { .hbar nav { display: none; } .menu-btn { display: block; justify-self: start; } }
@@ -155,11 +159,11 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 .doc:hover .portrait svg.sil { transform: translateX(-50%) scale(1.03); }
 .portrait img.photo { object-fit: cover; transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .doc:hover .portrait img.photo { transform: scale(1.03); }
-.portrait .mark { position: absolute; top: 16px; right: 16px; width: 24px; height: 24px; color: rgb(34 33 31 / 0.55); }
-.portrait .soon { position: absolute; left: 14px; top: 14px; font-size: 0.56rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink); background: rgb(255 255 255 / 0.85); padding: 5px 9px; border-radius: 99px; }
+.portrait .mark { position: absolute; top: 16px; inset-inline-end: 16px; width: 24px; height: 24px; color: rgb(34 33 31 / 0.55); }
+.portrait .soon { position: absolute; inset-inline-start: 14px; top: 14px; font-size: 0.56rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink); background: rgb(255 255 255 / 0.85); padding: 5px 9px; border-radius: 99px; }
 .portrait .reviews {
   position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px; background: linear-gradient(180deg, transparent, rgb(20 14 8 / 0.72));
-  color: #fff; font-size: 0.82rem; line-height: 1.45; text-align: left; transform: translateY(100%); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  color: #fff; font-size: 0.82rem; line-height: 1.45; text-align: start; transform: translateY(100%); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .portrait .reviews b { font-weight: 500; }
 .doc:hover .portrait .reviews, .doc:focus-within .portrait .reviews, .doc:focus .portrait .reviews { transform: none; }
@@ -213,7 +217,7 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 .art-by b { display: block; margin-bottom: 4px; font-weight: 700; font-size: 0.95rem; line-height: 1.3; color: var(--ink); }
 .art-by span { display: block; font-weight: 600; font-size: 0.7rem; line-height: 1.4; color: var(--ink); }
 .art-body strong { font-weight: 600; color: #2b2a27; }
-.art-body h2 { margin: 0.6em 0 -0.2em; font-family: var(--sans); font-size: 1.15rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; color: var(--ink); text-align: left; }
+.art-body h2 { margin: 0.6em 0 -0.2em; font-family: var(--sans); font-size: 1.15rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; color: var(--ink); text-align: start; }
 .art-body { display: grid; gap: 1.1em; color: #4a4843; font-size: 0.95rem; line-height: 1.7; }
 .art-rule { margin: clamp(28px, 4vw, 40px) 0 0; border: 0; border-top: 1px solid #c9c7c1; }
 .art-review { margin: 16px 0 0; white-space: pre-line; font-style: italic; font-size: 0.8rem; line-height: 1.5; color: #4a4843; }
@@ -272,7 +276,7 @@ main:not(#top) { min-height: calc(100svh - 68px); }
 .legal-date { margin: 16px 0 clamp(36px, 5vw, 56px); color: var(--muted); font-size: 0.85rem; }
 .legal-body { display: grid; gap: 1em; color: #4a4843; font-size: 0.95rem; line-height: 1.7; }
 .legal-body h2 { margin: 1.2em 0 -0.2em; font-family: var(--sans); font-size: 1.1rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; color: var(--ink); }
-.legal-body ul { margin: 0; padding-left: 1.2em; display: grid; gap: 0.5em; }
+.legal-body ul { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 0.5em; }
 .legal-body strong { font-weight: 600; color: #2b2a27; }
 .legal-body a { text-decoration: underline; text-underline-offset: 3px; }
 /* contact page (shares the legal page layout) */
@@ -341,10 +345,10 @@ footer.site-foot .wrap { max-width: none; padding-block: clamp(56px, 6vw, 96px) 
 @keyframes more-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .more-spin { animation-duration: 2s; } }
 
-/* Floating WhatsApp chat button (components/WhatsAppButton.tsx), bottom-right on every public page.
+/* Floating WhatsApp chat button (components/WhatsAppButton.tsx), at the bottom end corner (right in English, left in Arabic) on every public page.
    Above the header (z 50) and its menu (z 60); clears the iPhone home bar. */
 .wa-fab {
-  position: fixed; right: clamp(16px, 2.5vw, 28px); bottom: calc(clamp(16px, 2.5vw, 28px) + env(safe-area-inset-bottom));
+  position: fixed; inset-inline-end: clamp(16px, 2.5vw, 28px); bottom: calc(clamp(16px, 2.5vw, 28px) + env(safe-area-inset-bottom));
   z-index: 70; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
   background: #25d366; color: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
   transition: transform 0.2s, box-shadow 0.2s;
@@ -354,3 +358,38 @@ footer.site-foot .wrap { max-width: none; padding-block: clamp(56px, 6vw, 96px) 
 .wa-fab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 760px) { .wa-fab { width: 50px; height: 50px; } .wa-fab svg { width: 27px; height: 27px; } }
 @media (prefers-reduced-motion: reduce) { .wa-fab { transition: none; } .wa-fab:hover { transform: none; } }
+
+/* The journal before it has any articles in this language */
+.posts-empty { grid-column: 1 / -1; color: var(--muted); }
+/* An article that isn't in Arabic yet (journal/[slug]/page.tsx) */
+.nf-text h1 { font-size: var(--t-h2); line-height: 1.3; letter-spacing: 0; margin: 0; }
+.nf-text .link { margin-top: 6px; }
+
+/* ---- Arabic -----------------------------------------------------------------
+   The page itself runs right to left (dir="rtl" on <html>), so only what Arabic
+   script needs is here. Latin words, such as the brand name, keep the English fonts:
+   the Arabic fonts come after them and only have the Arabic letters. */
+html:lang(ar) {
+  --display: var(--font-playfair), var(--font-amiri), "Noto Naskh Arabic", "Geeza Pro", serif;
+  --sans: "Helvetica Neue", Helvetica, var(--font-plex-arabic), Arial, sans-serif;
+  /* Labels are small capitals in English; Arabic has none and needs the size to be readable. */
+  --t-label: 0.85rem;
+}
+/* Arabic letters join up: spacing pulls words apart. There are no capitals or italics. */
+html:lang(ar) :is(body, body *) { letter-spacing: 0; text-transform: none; }
+html:lang(ar) :is(em, .art-review, .about-values .post h3) { font-style: normal; }
+html:lang(ar) body { line-height: 1.85; }
+/* Room for the marks above and below the letters. */
+html:lang(ar) :is(h1, h2, h3) { line-height: 1.4; }
+html:lang(ar) .art-head h1 { line-height: 1.3; }
+html:lang(ar) .note .l { line-height: 1.7; }
+html:lang(ar) :is(.legal-body, .art-body) { line-height: 1.95; }
+html:lang(ar) .art-body { text-align: start; }
+/* Arrows point the way the text runs. */
+html:lang(ar) :is(.link, .btn) svg { transform: scaleX(-1); }
+/* Texts sized for spaced capitals. */
+html:lang(ar) :is(.hbar nav a, .slim-drop a) { font-size: 0.9rem; }
+html:lang(ar) .lang-switch { font-size: 0.8rem; }
+html:lang(ar) :is(.btn, .link, .more button) { font-size: 0.88rem; }
+html:lang(ar) .art-by span { font-size: 0.8rem; }
+@media (min-width: 900px) { html:lang(ar) .art-head .label { font-size: min(0.8vw, 1.6vh); } }

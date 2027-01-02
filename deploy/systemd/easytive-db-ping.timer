@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Easytive database keep-alive daily
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+# Catch up after a reboot if the server was off at 03:00.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

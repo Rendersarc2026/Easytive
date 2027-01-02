@@ -6,7 +6,7 @@ import { Logo } from "@/components/Logo";
  */
 export function Jar({ name, descriptor, pack }: { name: string; descriptor: string; pack?: string }) {
   return (
-    <div className="jar" aria-hidden="true">
+    <div className="jar" dir="ltr" aria-hidden="true">
       <div className="jar-lid" />
       <div className="jar-body">
         <Logo />

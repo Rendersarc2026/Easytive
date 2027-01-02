@@ -68,8 +68,22 @@ function readPost(fd: FormData) {
     publishedOn: str(fd, "date", 10),
     body: textToBody(String(fd.get("body") ?? "").slice(0, 100_000)),
     reviewNote: lines(fd, "reviewNote", 500),
+    // Optional: the post stays off the Arabic site until its title and text are both filled in.
+    arabic: {
+      title: str(fd, "titleAr", 200),
+      subtitle: str(fd, "subtitleAr", 200),
+      subtitleNote: str(fd, "subtitleNoteAr", 120),
+      tag: str(fd, "tagAr", 80),
+      author: str(fd, "authorAr", 120),
+      authorQualifications: str(fd, "authorQualificationsAr", 150),
+      authorRegistration: str(fd, "authorRegistrationAr", 150),
+      body: textToBody(String(fd.get("bodyAr") ?? "").slice(0, 100_000)),
+      reviewNote: lines(fd, "reviewNoteAr", 500),
+    },
   };
 }
+
+const inArabic = (p: ReturnType<typeof readPost>) => Boolean(p.arabic.title && p.arabic.body.length > 0);
 
 // Same required fields as the form marks (the browser check can be skipped).
 const complete = (p: ReturnType<typeof readPost>) => Boolean(p.title && p.author && /^\d{4}-\d{2}-\d{2}$/.test(p.publishedOn) && p.body.length > 0);
@@ -89,7 +103,7 @@ export async function createArticle(fd: FormData) {
   const authorPhotoKey = await uploadedKey(fd, user.id, "authorPhoto");
   const slug = await createPost({ ...input, coverKey, authorPhotoKey });
   updateTag("blog");
-  pingIndexNow([`/journal/${slug}`, "/journal", "/"]);
+  pingIndexNow([`/journal/${slug}`, "/journal", "/"], { arabic: inArabic(input) });
 }
 
 export async function saveArticle(fd: FormData) {
@@ -103,7 +117,7 @@ export async function saveArticle(fd: FormData) {
   const saved = await updatePost(id, { ...input, coverKey, authorPhotoKey, removeAuthorPhoto: fd.get("removeAuthorPhoto") === "on" });
   updateTag("blog");
   // A new title moves the post to a new slug, so the old address is reported too (now a 404).
-  if (saved) pingIndexNow([`/journal/${saved.slug}`, `/journal/${saved.oldSlug}`, "/journal", "/"]);
+  if (saved) pingIndexNow([`/journal/${saved.slug}`, `/journal/${saved.oldSlug}`, "/journal", "/"], { arabic: inArabic(input) });
 }
 
 export async function deleteArticle(fd: FormData) {

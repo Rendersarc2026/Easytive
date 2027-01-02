@@ -17,7 +17,7 @@ import sharp from "sharp";
 import { getLocal, putLocal } from "./media-local";
 export { mediaKey } from "./media-path";
 
-/** Largest accepted upload. Vercel rejects request bodies over 4.5 MB. */
+/** Largest accepted upload. Keep below serverActions.bodySizeLimit (next.config.ts) and nginx's client_max_body_size. */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 const TYPES = {
@@ -36,7 +36,7 @@ export function contentTypeOf(key: string): string {
 function config() {
   const { S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET } = process.env;
   if (!S3_ENDPOINT || !S3_REGION || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY || !S3_BUCKET) {
-    throw new Error("S3_* storage settings are missing. Add them to .env (and to Vercel).");
+    throw new Error("S3_* storage settings are missing. Add them to .env.");
   }
   const client = new AwsClient({ accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY, region: S3_REGION, service: "s3" });
   const objectUrl = (key: string) => `${S3_ENDPOINT.replace(/\/$/, "")}/${S3_BUCKET}/${key}`;

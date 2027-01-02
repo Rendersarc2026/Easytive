@@ -6,6 +6,8 @@
 // tag. Blog posts are separate: see blog.ts.
 
 import { cacheLife, cacheTag } from "next/cache";
+import { getDict } from "@/i18n";
+import type { Lang } from "@/i18n/config";
 import { db } from "@/lib/db";
 import { isMediaPath } from "@/lib/media-path";
 import { aboutCopy, type AboutCopy, doctors as defaultDoctors } from "./site";
@@ -59,12 +61,16 @@ function siteDataOf(o: Overrides): SiteData {
   };
 }
 
-/** About page content with saved sections applied. Cached; tag "site-content". */
-export async function getSiteData(): Promise<SiteData> {
+/**
+ * About page content in a language. Cached; tag "site-content". Saved sections are English,
+ * so the Arabic text always comes from i18n/ar.ts.
+ */
+export async function getSiteData(lang: Lang): Promise<SiteData> {
   "use cache";
   cacheLife("hours");
   cacheTag("site-content");
-  return siteDataOf(await readOverrides());
+  const data = siteDataOf(await readOverrides());
+  return lang === "ar" ? { ...data, about: getDict("ar").about.copy } : data;
 }
 
 /** When the saved About section was last edited (ISO), or undefined if there is none. For the sitemap. */

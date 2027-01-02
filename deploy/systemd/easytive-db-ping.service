@@ -1,0 +1,9 @@
+[Unit]
+Description=Easytive daily database keep-alive and cleanup
+After=easytive.service
+
+[Service]
+Type=oneshot
+User=easytive
+# Reads CRON_SECRET from the .env file; passing it to curl would show it in "ps".
+ExecStart=/usr/bin/node --env-file=/srv/easytive/repo/.env /srv/easytive/repo/deploy/db-ping.mjs

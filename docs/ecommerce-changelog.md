@@ -6,6 +6,24 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 2 January 2027: Arabic
+
+The Arabic site (branch `abin/arabic`, live since 29 December) is merged in, with its server setup in `deploy/`. The store now works in both languages.
+
+**New**
+- All store pages exist in Arabic under `/ar`: shop, product, bag, saved, account, checkout, order, tracking, and the store's part of the home page. They run right to left. Switching language keeps the page, the search and the order.
+- Text is in `src/i18n/shop.en.ts` and `shop.ar.ts`. The API still answers in English; the page looks its messages up in Arabic.
+- Checkout in Arabic says we deliver in India only and that the address must be in English letters, which the courier needs.
+
+**Changed**
+- Store pages moved to `src/app/(site)/[lang]/(store)`. `/ar/checkout` may run Razorpay's script, as `/checkout` does. Visitor analytics also stay off `/track`.
+- The admin stays in English. It gains the folded "Arabic version" of an article, where Arabic articles are written.
+- Migration `0013_blog_arabic.sql` must be run on each local database (`npm run db:migrate`).
+
+**Still English:** product names and details, categories, states, emails, invoices, Razorpay's window.
+
+**Open:** an Arabic speaker's review of the wording; a doctor's for the health text; the client's word on Arabic products and emails, and on visitors of easytive.ae, as the store delivers only in India.
+
 ## 2 January 2027: order emails, message log, "Track my order" (Phase 5, part 1)
 
 Built without waiting for the client. Emails are still files in `server/.outbox/`. Design: `docs/superpowers/specs/2027-01-02-phase-5-order-messages-design.md`.

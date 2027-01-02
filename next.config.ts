@@ -58,6 +58,8 @@ const checkoutHeaders = [
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Self-contained server in .next/standalone, which deploy/deploy.sh installs as a release.
+  output: "standalone",
   cacheComponents: true,
   // Written into the build so browser code knows too (src/lib/shop.ts).
   env: { NEXT_PUBLIC_SHOP_ENABLED: String(shopEnabled(process.env)) },
@@ -66,7 +68,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Don't advertise the framework in a response header.
   poweredByHeader: false,
-  // Photos are resized by the /media route, not Vercel's metered optimiser (see src/lib/image-loader.ts).
+  // Photos are resized by the /media route and cached by nginx (see src/lib/image-loader.ts).
   images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: SCREEN_WIDTHS, imageSizes: THUMB_WIDTHS },
   experimental: {
     agentUpgrade: "security",
@@ -88,15 +90,31 @@ const nextConfig: NextConfig = {
       { source: "/blog/:path+", destination: "/journal/:path+", permanent: true },
     ];
   },
-  // The store API while SHOP_ENABLED=true; a plain 404 for /shop while it is off.
   async rewrites() {
-    return shopRewrites(process.env);
+    const shop = shopRewrites(process.env);
+    return {
+      // A plain 404 for the store's pages while SHOP_ENABLED is off.
+      beforeFiles: shop.beforeFiles,
+      // After files, so /robots.txt and the pictures in public/ are found first.
+      afterFiles: [
+        // The store API, while the store is on.
+        ...shop.afterFiles,
+        // English pages have no prefix but live in the same folder as the Arabic ones
+        // (src/app/(site)/[lang]): /about shows /en/about. Which language a visitor gets is
+        // decided before this, in src/proxy.ts. These rewrites are not done there because Next.js
+        // treats a proxy rewrite as another website when the server listens on 127.0.0.1
+        // (deploy/systemd/easytive.service), and the page fails.
+        { source: "/", destination: "/en" },
+        { source: "/:path((?!(?:en|ar|admin|api|media|_next)(?:/|$)).*)", destination: "/en/:path" },
+      ],
+      fallback: [],
+    };
   },
   async headers() {
     return [
       { source: "/:path*", headers: [...securityHeaders, { key: "Content-Security-Policy", value: csp() }] },
       // The last match wins, so these replace the ones above.
-      ...(shopEnabled(process.env) ? [{ source: "/checkout", headers: checkoutHeaders }] : []),
+      ...(shopEnabled(process.env) ? ["/checkout", "/ar/checkout"].map((source) => ({ source, headers: checkoutHeaders })) : []),
     ];
   },
 };

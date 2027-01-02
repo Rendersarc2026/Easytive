@@ -134,7 +134,70 @@ export function PostFields({ post, idPrefix, autoFocus = false }: { post?: BlogP
         />
         <span className="a-cardhint">Shown at the end of the post, under the line, in small italics. Each line stays on its own line.</span>
       </div>
+      <ArabicFields post={post} idPrefix={idPrefix} />
     </>
+  );
+}
+
+/** What the Arabic site shows for a post: "Live", "Not finished" (title or text missing) or "Not added". */
+function arabicStatus(post?: BlogPost): string {
+  if (post?.hasArabic) return "Live";
+  return post && Object.values(post.arabic).some((v) => v.length > 0) ? "Not finished" : "Not added";
+}
+
+/** The Arabic version of the post, folded away because it is optional. The date and photos above are shared. */
+function ArabicFields({ post, idPrefix }: { post?: BlogPost; idPrefix: string }) {
+  const id = (name: string) => `${idPrefix}-${name}`;
+  const ar = post?.arabic;
+  const input = (name: string, label: string, value: string | undefined, maxLength: number) => (
+    <div className="a-field">
+      <label className="a-label" htmlFor={id(name)}>
+        {label}
+      </label>
+      <input className="a-input" id={id(name)} name={name} lang="ar" dir="rtl" defaultValue={value} maxLength={maxLength} />
+    </div>
+  );
+  return (
+    <details className="bp-arabic">
+      <summary>
+        <span>
+          Arabic version <span lang="ar">(العربية)</span>
+        </span>
+        <span className={`bp-status${post?.hasArabic ? " live" : ""}`}>{arabicStatus(post)}</span>
+      </summary>
+      <div className="bp-arabicfields">
+        <p className="a-cardhint">
+          The post appears on the Arabic site once it has an Arabic title and an Arabic post. The date and photos are the same as above.
+          Leave the author fields empty to show the English ones.
+        </p>
+        {input("titleAr", "Arabic title", ar?.title, 200)}
+        <div className="a-grid2 even">
+          {input("subtitleAr", "Arabic subtitle", ar?.subtitle, 200)}
+          {input("subtitleNoteAr", "Arabic subtitle note", ar?.subtitleNote, 120)}
+        </div>
+        <div className="a-grid2 even">
+          {input("tagAr", "Arabic tag", ar?.tag, 80)}
+          {input("authorAr", "Author in Arabic", ar?.author, 120)}
+        </div>
+        <div className="a-grid2 even">
+          {input("authorQualificationsAr", "Qualifications in Arabic", ar?.authorQualifications, 150)}
+          {input("authorRegistrationAr", "Registration in Arabic", ar?.authorRegistration, 150)}
+        </div>
+        <div className="a-field">
+          <label className="a-label" htmlFor={id("bodyAr")}>
+            Arabic post
+          </label>
+          <textarea className="a-input area tall" id={id("bodyAr")} name="bodyAr" lang="ar" dir="rtl" rows={12} defaultValue={ar && bodyToText(ar.body)} />
+          <span className="a-cardhint">Works like the English post: a blank line between paragraphs, *stars* for bold.</span>
+        </div>
+        <div className="a-field">
+          <label className="a-label" htmlFor={id("reviewNoteAr")}>
+            Arabic review note
+          </label>
+          <textarea className="a-input area" id={id("reviewNoteAr")} name="reviewNoteAr" lang="ar" dir="rtl" rows={2} defaultValue={ar?.reviewNote} maxLength={500} />
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -159,6 +222,7 @@ export function PostRow({ post: d }: { post: BlogPost }) {
           <span className="bp-text">
             <span className="bp-chips">
               <span className={`bp-status${d.slug ? " live" : ""}`}>{d.slug ? "Live" : "Draft"}</span>
+              {d.hasArabic && <span className="bp-status live">Arabic</span>}
               {d.tag && <span className="bp-tag">{d.tag}</span>}
             </span>
             <strong className="bp-title">{d.title || "Untitled post"}</strong>
@@ -183,6 +247,11 @@ export function PostRow({ post: d }: { post: BlogPost }) {
             {d.slug && (
               <a className="a-btn small ghost" href={`/journal/${d.slug}`} target="_blank" rel="noreferrer">
                 View on site
+              </a>
+            )}
+            {d.slug && d.hasArabic && (
+              <a className="a-btn small ghost" href={`/ar/journal/${d.slug}`} target="_blank" rel="noreferrer">
+                View in Arabic
               </a>
             )}
           </div>

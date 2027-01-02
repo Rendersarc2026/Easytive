@@ -12,9 +12,23 @@
 // without a signed-in account.
 
 import { cacheLife, cacheTag } from "next/cache";
+import type { Lang } from "@/i18n/config";
 import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { pageOf, skipped, type Asked, type Page } from "../../server/src/shared/pages";
+
+/** The parts of a post that have an Arabic version. "" (or no paragraphs) when not written yet. */
+export type ArabicText = {
+  title: string;
+  subtitle: string;
+  subtitleNote: string;
+  tag: string;
+  author: string;
+  authorQualifications: string;
+  authorRegistration: string;
+  body: string[];
+  reviewNote: string;
+};
 
 export type BlogPost = {
   id: number;
@@ -45,6 +59,10 @@ export type BlogPost = {
   /** /media path of the cover image, or null. */
   cover: string | null;
   coverAlt: string;
+  /** The Arabic version as saved, for the admin form. */
+  arabic: ArabicText;
+  /** True when the Arabic version is complete enough (title and text) to be on the Arabic site. */
+  hasArabic: boolean;
 };
 
 export type BlogPostRow = {
@@ -64,14 +82,24 @@ export type BlogPostRow = {
   review_note: string;
   cover_key: string | null;
   cover_alt: string;
+  title_ar: string;
+  subtitle_ar: string;
+  subtitle_note_ar: string;
+  tag_ar: string;
+  author_ar: string;
+  author_qualifications_ar: string;
+  author_registration_ar: string;
+  body_ar: string;
+  review_note_ar: string;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
-/** "2026-10-12" → "12 Oct 2026". */
-export function formatPostDate(iso: string | null): string {
+/** "2026-10-12" → "12 Oct 2026", or "12 أكتوبر 2026" in Arabic. */
+export function formatPostDate(iso: string | null, lang: Lang = "en"): string {
   const m = iso && /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
+  return m ? `${m[3]} ${(lang === "ar" ? MONTHS_AR : MONTHS)[Number(m[2]) - 1]} ${m[1]}` : "";
 }
 
 /** Paragraphs → admin textarea text (blank line between), and back. */
@@ -115,10 +143,38 @@ function toPost(r: BlogPostRow): BlogPost {
     reviewNote: r.review_note,
     cover: r.cover_key ? `/media/${r.cover_key}` : null,
     coverAlt: r.cover_alt || r.title,
+    arabic: {
+      title: r.title_ar,
+      subtitle: r.subtitle_ar,
+      subtitleNote: r.subtitle_note_ar,
+      tag: r.tag_ar,
+      author: r.author_ar,
+      authorQualifications: r.author_qualifications_ar,
+      authorRegistration: r.author_registration_ar,
+      body: textToBody(r.body_ar),
+      reviewNote: r.review_note_ar,
+    },
+    hasArabic: Boolean(r.title_ar && r.body_ar),
   };
 }
 
 export type PublishedPost = BlogPost & { slug: string };
+
+/** A post as readers of `lang` see it. One without an Arabic version stays in English: check `hasArabic`. */
+function inLang(p: BlogPost, lang: Lang): BlogPost {
+  if (lang === "en" || !p.hasArabic) return p;
+  const { arabic: a } = p;
+  return {
+    ...p,
+    ...a,
+    // A doctor's name and credentials are never left blank.
+    author: a.author || p.author,
+    authorQualifications: a.authorQualifications || p.authorQualifications,
+    authorRegistration: a.authorRegistration || p.authorRegistration,
+    date: formatPostDate(p.publishedOn, lang),
+    coverAlt: a.title,
+  };
+}
 
 /** How many posts a list shows at first, and loads on each scroll. */
 export const PAGE_SIZE = 9;
@@ -150,11 +206,22 @@ function pageLimit(limit: unknown): number {
   return Math.min(MAX_PAGE, Math.ceil(limit / PAGE_SIZE) * PAGE_SIZE);
 }
 
+/** Every column a BlogPostRow has. */
+const postColumns = () => db()`
+  id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on,
+  to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at,
+  body, review_note, cover_key, cover_alt,
+  title_ar, subtitle_ar, subtitle_note_ar, tag_ar, author_ar, author_qualifications_ar, author_registration_ar, body_ar, review_note_ar
+`;
+
+/** Published posts in a language: every post in English, only the translated ones in Arabic. The same test as `hasArabic`. */
+const published = (lang: Lang) => (lang === "ar" ? db()`and slug is not null and title_ar <> '' and body_ar <> ''` : db()`and slug is not null`);
+
 export type PostPage<T extends BlogPost = BlogPost> = { posts: T[]; next: string | null };
 
 /** One page of what readers see (posts with a title), newest first. */
-export async function getPublicPage(cursor: string | null, limit: number = PAGE_SIZE): Promise<PostPage<PublishedPost>> {
-  return (await postsPage(cursor, pageLimit(limit))) as PostPage<PublishedPost>;
+export async function getPublicPage(lang: Lang, cursor: string | null, limit: number = PAGE_SIZE): Promise<PostPage<PublishedPost>> {
+  return (await postsPage(lang, cursor, pageLimit(limit))) as PostPage<PublishedPost>;
 }
 
 /** One numbered page of every post, untitled drafts first, then newest first. For the admin. */
@@ -165,7 +232,7 @@ export async function getAdminPage(asked: Asked): Promise<{ posts: BlogPost[] } 
   const { live, drafts } = await getPostCounts();
   const page = pageOf(live + drafts, asked);
   const rows = await db()<BlogPostRow[]>`
-    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    select ${postColumns()}
     from easytive.blog_posts
     where is_active
     order by coalesce(published_on, 'infinity'::date) desc, id desc
@@ -174,7 +241,7 @@ export async function getAdminPage(asked: Asked): Promise<{ posts: BlogPost[] } 
   return { posts: rows.map(toPost), ...page };
 }
 
-async function postsPage(cursor: string | null, limit: number): Promise<PostPage> {
+async function postsPage(lang: Lang, cursor: string | null, limit: number): Promise<PostPage> {
   "use cache";
   cacheLife("hours");
   cacheTag("blog");
@@ -182,9 +249,10 @@ async function postsPage(cursor: string | null, limit: number): Promise<PostPage
   const size = Math.min(Math.max(1, Math.floor(limit)), MAX_PAGE);
   const at = cursor ? CURSOR.exec(cursor) : null;
   const rows = await sql<BlogPostRow[]>`
-    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    select ${postColumns()}
     from easytive.blog_posts
-    where is_active and slug is not null
+    where is_active
+      ${published(lang)}
       ${at ? sql`and (coalesce(published_on, 'infinity'::date), id) < (${at[1]}::date, ${at[2]}::bigint)` : sql``}
     order by coalesce(published_on, 'infinity'::date) desc, id desc
     limit ${size + 1}
@@ -192,45 +260,45 @@ async function postsPage(cursor: string | null, limit: number): Promise<PostPage
   const page = rows.slice(0, size);
   const last = page[page.length - 1];
   return {
-    posts: page.map(toPost),
+    posts: page.map((r) => inLang(toPost(r), lang)),
     next: rows.length > size && last ? `${last.published_on ?? "infinity"}_${last.id}` : null,
   };
 }
 
-/** One published post by its address. */
-export async function getPostBySlug(slug: string): Promise<PublishedPost | undefined> {
+/** One published post by its address. In Arabic, a post that isn't translated comes back in English (`hasArabic` false). */
+export async function getPostBySlug(lang: Lang, slug: string): Promise<PublishedPost | undefined> {
   "use cache";
   cacheLife("hours");
   cacheTag("blog");
   const [row] = await db()<BlogPostRow[]>`
-    select id, slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at, body, review_note, cover_key, cover_alt
+    select ${postColumns()}
     from easytive.blog_posts
     where is_active and slug = ${slug}
   `;
-  return row ? (toPost(row) as PublishedPost) : undefined;
+  return row ? (inLang(toPost(row), lang) as PublishedPost) : undefined;
 }
 
-/** Every published post's address (for prerendering /journal/<slug>). */
-export async function getPublishedSlugs(): Promise<string[]> {
+/** Every published post's address in a language (for prerendering /journal/<slug>). */
+export async function getPublishedSlugs(lang: Lang): Promise<string[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("blog");
-  const rows = await db()<{ slug: string }[]>`select slug from easytive.blog_posts where is_active and slug is not null`;
+  const rows = await db()<{ slug: string }[]>`select slug from easytive.blog_posts where is_active ${published(lang)}`;
   return rows.map((r) => r.slug);
 }
 
-/** Every published post's address, date and last save, newest first (for the sitemap). */
-export async function getSitemapPosts(): Promise<{ slug: string; publishedOn: string | null; updatedAt: string }[]> {
+/** Every published post's address and last save, newest first (for the sitemap). */
+export async function getSitemapPosts(): Promise<{ slug: string; updatedAt: string; hasArabic: boolean }[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("blog");
-  const rows = await db()<{ slug: string; published_on: string | null; updated_at: string }[]>`
-    select slug, published_on::text as published_on, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at
+  const rows = await db()<{ slug: string; updated_at: string; has_arabic: boolean }[]>`
+    select slug, title_ar <> '' and body_ar <> '' as has_arabic, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at
     from easytive.blog_posts
     where is_active and slug is not null
     order by coalesce(published_on, 'infinity'::date) desc, id desc
   `;
-  return rows.map((r) => ({ slug: r.slug, publishedOn: r.published_on, updatedAt: r.updated_at }));
+  return rows.map((r) => ({ slug: r.slug, updatedAt: r.updated_at, hasArabic: r.has_arabic }));
 }
 
 /** How many posts are live and how many are untitled drafts. */
@@ -259,6 +327,7 @@ export type PostInput = {
   publishedOn: string; // "YYYY-MM-DD" or ""
   body: string[];
   reviewNote: string;
+  arabic: ArabicText;
   /** New cover object key, or undefined to keep the current one. */
   coverKey?: string;
   /** New author photo key, or undefined to keep the current one. */
@@ -286,9 +355,12 @@ async function freeSlug(title: string, id: number): Promise<string> {
 export async function createPost(input: PostInput & { coverKey: string }): Promise<string> {
   const user = await requireOwner();
   const slug = await freeSlug(input.title, 0);
+  const ar = input.arabic;
   const [row] = await db()<{ slug: string }[]>`
-    insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on, body, review_note, cover_key, cover_alt, updated_by)
-    values (${slug}, ${input.title}, ${input.subtitle}, ${input.subtitleNote}, ${input.tag}, ${input.author}, ${input.authorQualifications}, ${input.authorRegistration}, ${input.authorPhotoKey ?? null}, ${input.publishedOn}, ${input.body.join("\n\n")}, ${input.reviewNote}, ${input.coverKey}, ${input.title}, ${user.id})
+    insert into easytive.blog_posts (slug, title, subtitle, subtitle_note, tag, author, author_qualifications, author_registration, author_photo_key, published_on, body, review_note, cover_key, cover_alt,
+      title_ar, subtitle_ar, subtitle_note_ar, tag_ar, author_ar, author_qualifications_ar, author_registration_ar, body_ar, review_note_ar, updated_by)
+    values (${slug}, ${input.title}, ${input.subtitle}, ${input.subtitleNote}, ${input.tag}, ${input.author}, ${input.authorQualifications}, ${input.authorRegistration}, ${input.authorPhotoKey ?? null}, ${input.publishedOn}, ${input.body.join("\n\n")}, ${input.reviewNote}, ${input.coverKey}, ${input.title},
+      ${ar.title}, ${ar.subtitle}, ${ar.subtitleNote}, ${ar.tag}, ${ar.author}, ${ar.authorQualifications}, ${ar.authorRegistration}, ${ar.body.join("\n\n")}, ${ar.reviewNote}, ${user.id})
     returning slug
   `;
   return row.slug;
@@ -301,6 +373,7 @@ export async function createPost(input: PostInput & { coverKey: string }): Promi
 export async function updatePost(id: number, input: PostInput): Promise<{ slug: string; oldSlug: string } | null> {
   const user = await requireOwner();
   const slug = input.title ? await freeSlug(input.title, id) : null;
+  const ar = input.arabic;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(input.publishedOn) ? input.publishedOn : null;
   const [row] = await db()<{ slug: string; oldSlug: string }[]>`
     with old as (select slug from easytive.blog_posts where id = ${id} and is_active)
@@ -319,6 +392,15 @@ export async function updatePost(id: number, input: PostInput): Promise<{ slug: 
       review_note = ${input.reviewNote},
       cover_key = coalesce(${input.coverKey ?? null}, p.cover_key),
       cover_alt = ${input.title},
+      title_ar = ${ar.title},
+      subtitle_ar = ${ar.subtitle},
+      subtitle_note_ar = ${ar.subtitleNote},
+      tag_ar = ${ar.tag},
+      author_ar = ${ar.author},
+      author_qualifications_ar = ${ar.authorQualifications},
+      author_registration_ar = ${ar.authorRegistration},
+      body_ar = ${ar.body.join("\n\n")},
+      review_note_ar = ${ar.reviewNote},
       updated_at = now(),
       updated_by = ${user.id}
     where p.id = ${id} and p.is_active

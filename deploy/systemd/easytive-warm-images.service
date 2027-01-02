@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare every photo size in the nginx cache
+After=easytive.service nginx.service
+
+[Service]
+Type=oneshot
+User=easytive
+Nice=10
+TimeoutStartSec=30min
+ExecStart=/usr/bin/node --env-file=/srv/easytive/repo/.env /srv/easytive/repo/deploy/warm-images.mjs

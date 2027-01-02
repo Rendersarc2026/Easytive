@@ -5,6 +5,7 @@
 // through useShop(). The server decides everything; this only shows it.
 
 import { useSyncExternalStore } from "react";
+import { translateProblem, type Problems } from "@/i18n/problems";
 import type { Availability } from "./catalogue";
 
 export type CartItem = {
@@ -59,6 +60,13 @@ export class ShopError extends Error {
   }
 }
 
+/** The page's translations of the API's messages, which are in English. Set by <ShopText>. */
+let problems: Problems | null = null;
+export const setProblems = (words: Problems | null) => {
+  problems = words;
+};
+export const inPageLanguage = (message: string, isField = false) => translateProblem(message, problems, isField);
+
 const LOADING: Shop = { status: "loading", customer: null, cart: null, saved: [] };
 let shop = LOADING;
 const listeners = new Set<() => void>();
@@ -75,7 +83,7 @@ export async function send(method: "GET" | "POST" | "PUT" | "DELETE", path: stri
     // Longer than the shop itself waits for the payment service.
     return await fetch(`/api/v1${path}`, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
   } catch {
-    throw new ShopError("We couldn't reach the shop. Check your connection and try again.", "offline");
+    throw new ShopError(inPageLanguage("We couldn't reach the shop. Check your connection and try again."), "offline");
   }
 }
 
@@ -84,8 +92,8 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: st
   const data = await res.json().catch(() => null);
   if (res.ok) return data as T;
   const error = data?.error as { code: string; message: string; details?: { path: string; message: string }[] } | undefined;
-  const fields = Object.fromEntries((error?.details ?? []).map((d) => [d.path.replace(/^body\./, ""), d.message]));
-  throw new ShopError(error?.message ?? "Something went wrong. Please try again.", error?.code ?? "unknown", fields);
+  const fields = Object.fromEntries((error?.details ?? []).map((d) => [d.path.replace(/^body\./, ""), inPageLanguage(d.message, true)]));
+  throw new ShopError(inPageLanguage(error?.message ?? "Something went wrong. Please try again."), error?.code ?? "unknown", fields);
 }
 
 // ---- A guest's saved products, kept on this device ------------------------------

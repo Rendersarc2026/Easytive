@@ -1,0 +1,35 @@
+[Unit]
+Description=Easytive website (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=easytive
+Group=easytive
+# deploy.sh points "current" at the newest release. The release holds its own .env.
+WorkingDirectory=/srv/easytive/current
+ExecStart=/usr/bin/node server.js
+Environment=NODE_ENV=production
+# Local only: nginx is the way in.
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3100
+Restart=always
+RestartSec=2
+# On stop, Next finishes open requests and pending after() work first.
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+# Next writes refreshed pages into its release folder.
+ReadWritePaths=/srv/easytive/releases
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,16 +1,17 @@
 "use client";
 
-import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import Clarity from "@microsoft/clarity";
+import { stripLang } from "@/i18n/config";
 
 // Visitor analytics on the public site, each off until its ID is set. IDs are
 // read at build time, so redeploy after changing one. Loaded only on the site's
-// own address (SITE_URL's host), so Vercel's deployment URLs, preview links and
-// the robot that screenshots each deploy aren't counted as visitors, and never
-// on /admin or a customer's account, bag, checkout and orders, so no
-// third-party script runs next to a sign-in, an address or an admin session.
+// own addresses (the hosts of SITE_URL and SITE_URL_AE), so local builds and visits
+// by IP address aren't counted as visitors. Never on a customer's account, bag,
+// checkout and orders, nor in the admin (which has its own root layout without this),
+// so no third-party script runs next to a sign-in, an address or an admin session.
 // Their origins are allowed in next.config.ts's CSP.
 //  - Google Analytics 4: NEXT_PUBLIC_GA_ID, the "G-…" Measurement ID. GA's
 //    enhanced measurement counts client-side navigations as page views.
@@ -30,7 +31,7 @@ function MicrosoftClarity({ projectId }: { projectId: string }) {
   return null;
 }
 
-const PRIVATE = /^\/(admin|account|bag|checkout|order)(\/|$)/;
+const PRIVATE = /^\/(account|bag|checkout|order|track)(\/|$)/;
 
 /** Whether this document has loaded them. Once loaded they can't be stopped. */
 let started = false;
@@ -51,29 +52,19 @@ function LeaveBehind() {
 
 const noSubscribe = () => () => {};
 
-function PublicAnalytics({ host }: { host: string }) {
+/** `siteUrls`: the site's addresses. Never on http (local dev): only the real https ones count. */
+export function Analytics({ siteUrls }: { siteUrls: (string | null)[] }) {
+  const hosts = siteUrls.filter((url) => url !== null).map((url) => new URL(url)).filter((url) => url.protocol === "https:").map((url) => url.host);
   const pathname = usePathname();
   // False while prerendering; checked in the browser once the page is live.
-  const onSite = useSyncExternalStore(noSubscribe, () => window.location.host === host, () => false);
+  const onSite = useSyncExternalStore(noSubscribe, () => hosts.includes(window.location.host), () => false);
   if (!onSite) return null;
-  if (PRIVATE.test(pathname ?? "")) return <LeaveBehind />;
+  if (PRIVATE.test(stripLang(pathname ?? "/"))) return <LeaveBehind />;
   return (
     <>
       <MarkStarted />
       {GA_ID && <GoogleAnalytics gaId={GA_ID} />}
       {CLARITY_ID && <MicrosoftClarity projectId={CLARITY_ID} />}
     </>
-  );
-}
-
-// usePathname() needs a Suspense boundary under Cache Components (see WhatsAppButton).
-export function Analytics({ siteUrl }: { siteUrl: string }) {
-  const site = new URL(siteUrl);
-  // Never on http (local dev): only the real https address counts.
-  if ((!GA_ID && !CLARITY_ID) || site.protocol !== "https:") return null;
-  return (
-    <Suspense fallback={null}>
-      <PublicAnalytics host={site.host} />
-    </Suspense>
   );
 }

@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { absoluteUrl, SITE_URL } from "./site";
+import { langUrl } from "./site";
 
 // IndexNow (indexnow.org): tells Bing, Yandex, Seznam and others that a page
 // changed, so they recrawl it within minutes instead of waiting for the
@@ -20,30 +20,29 @@ export function indexNowKey(): string | null {
 /**
  * Reports changed (or removed) site paths after the response is sent, so the
  * admin never waits on it and a failed ping can't break a save. Does nothing
- * without a key or on a local dev address.
+ * without a key or on a local dev address. `arabic` also reports the Arabic pages.
  */
-export function pingIndexNow(paths: string[]) {
+export function pingIndexNow(paths: string[], { arabic = false } = {}) {
   const key = indexNowKey();
-  const site = new URL(SITE_URL);
-  if (!key || site.protocol !== "https:" || paths.length === 0) return;
+  if (!key) return;
+  const urls = [...new Set([...paths.map((p) => langUrl("en", p)), ...(arabic ? paths.map((p) => langUrl("ar", p)) : [])])];
 
-  after(async () => {
-    try {
-      const res = await fetch("https://api.indexnow.org/indexnow", {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({
-          host: site.host,
-          key,
-          keyLocation: absoluteUrl("/indexnow-key.txt"),
-          urlList: [...new Set(paths)].map(absoluteUrl),
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      // 200 = submitted, 202 = accepted while the key is still being checked.
-      if (!res.ok) console.warn(`IndexNow ping failed: HTTP ${res.status}`);
-    } catch (err) {
-      console.warn("IndexNow ping failed:", err instanceof Error ? err.message : err);
-    }
-  });
+  // One request per address of the site: IndexNow only accepts a host's own pages.
+  for (const [origin, urlList] of Map.groupBy(urls, (url) => new URL(url).origin)) {
+    if (!origin.startsWith("https://")) continue;
+    after(async () => {
+      try {
+        const res = await fetch("https://api.indexnow.org/indexnow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({ host: new URL(origin).host, key, keyLocation: `${origin}/indexnow-key.txt`, urlList }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        // 200 = submitted, 202 = accepted while the key is still being checked.
+        if (!res.ok) console.warn(`IndexNow ping failed: HTTP ${res.status}`);
+      } catch (err) {
+        console.warn("IndexNow ping failed:", err instanceof Error ? err.message : err);
+      }
+    });
+  }
 }

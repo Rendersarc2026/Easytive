@@ -1,15 +1,16 @@
 import { getPublicPage, MAX_PAGE } from "@/data/blog";
-import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { getDict } from "@/i18n";
+import { absoluteUrl, langUrl, SITE_NAME } from "@/lib/site";
 
 // /llms.txt (llmstxt.org): a short Markdown map of the site for AI tools.
 // Follows the blog cache, like the sitemap.
 export async function GET() {
-  const { posts } = await getPublicPage(null, MAX_PAGE);
+  const { posts } = await getPublicPage("en", null, MAX_PAGE);
   const line = (title: string, path: string, note?: string) => `- [${title}](${absoluteUrl(path)})${note ? `: ${note}` : ""}`;
   const text = [
     `# ${SITE_NAME}`,
     "",
-    `> ${SITE_DESCRIPTION}`,
+    `> ${getDict("en").meta.brand}`,
     "",
     "## Pages",
     "",
@@ -17,6 +18,7 @@ export async function GET() {
     line("About Easytive", "/about"),
     line("The Easy Journal", "/journal", "doctor-written articles on urinary health"),
     line("Contact", "/contact"),
+    `- [Easytive in Arabic](${langUrl("ar", "/")}): العربية`,
     "",
     "## The Easy Journal",
     "",

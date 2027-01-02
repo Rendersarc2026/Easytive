@@ -1,11 +1,11 @@
 // Serves uploaded images and the hero videos from the private storage bucket
 // (see src/lib/media.ts). Only paths in the exact upload format are looked up,
-// and each object is immutable, so browsers and the CDN may keep it for a year.
+// and each object is immutable, so browsers and nginx may keep it for a year.
 // Range requests are passed through: Safari only plays a video when the server
 // answers them with 206 Partial Content.
 //
 // Photos also come resized: ?w=<width> gives a WebP (what next/image asks for, see
-// src/lib/image-loader.ts) and ?w=<width>&f=jpg a JPEG (share cards). The CDN keeps
+// src/lib/image-loader.ts) and ?w=<width>&f=jpg a JPEG (share cards). nginx keeps
 // each size, so the resizing only runs on the first request for it.
 
 import { contentTypeOf, getObject, mediaKey, resizeImage } from "@/lib/media";

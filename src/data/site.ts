@@ -1,17 +1,8 @@
-// Default content for the pre-launch site (Home and About). The full-site
+// Default content for the pre-launch site (Home and About), in English. The rest of the
+// English text, and all of the Arabic, is in src/i18n (en.ts, ar.ts). The full-site
 // content (products, reviews, FAQ, creators…) lives on the abin/future-update branch.
 // PLACEHOLDER: the doctors are sample copy. Replace with verified Easytive
 // content before launch.
-
-import { SHOP_ENABLED } from "../lib/shop.ts";
-
-// Pre-launch header (plus Shop, once the store is on): Home, About us and the journal, nothing else.
-export const prelaunchNav: { label: string; href: string }[] = [
-  { label: "Home", href: "/" },
-  ...(SHOP_ENABLED ? [{ label: "Shop", href: "/shop" }] : []),
-  { label: "About us", href: "/about" },
-  { label: "Journals", href: "/journal" },
-];
 
 // ---- WhatsApp (floating chat button, components/WhatsAppButton.tsx) ----------
 // Easytive Support business number, digits only with country code (+91 90481 18666).
@@ -19,7 +10,6 @@ export const whatsapp = {
   number: "919048118666",
   /** The same number as people write it (Contact page). */
   display: "+91 90481 18666",
-  message: "Hi Easytive, I have a question.",
 };
 
 // ---- Hero video (pre-launch home) --------------------------------------------
@@ -176,7 +166,8 @@ export const legal = {
   email: "info@easytive.com",
   grievanceOfficer: "[Grievance Officer name]",
   jurisdiction: "Kochi, Kerala",
-  updated: "30 November 2026",
+  updated: "28 December 2026",
+  updatedAr: "28 ديسمبر 2026",
 };
 
 /** True once no bracketed placeholder is left above. */

@@ -1,12 +1,11 @@
-/* Header icons for the store. Each is a 44px target; the negative margin lines
-   the last drawing, not its target, up with the page edge. */
-.shop-links { grid-column: 3; justify-self: end; display: flex; gap: 6px; margin-right: -11px; }
+/* Header icons for the store, before the language button. Each is a 44px target. */
+.shop-links { display: flex; gap: 6px; }
 .shop-links a { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--muted); transition: color 0.15s; }
 .shop-links a:hover, .shop-links a[aria-current] { color: #000; }
-.shop-links a[aria-current]::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 4px; height: 1px; background: currentColor; }
+.shop-links a[aria-current]::after { content: ""; position: absolute; inset-inline: 11px; bottom: 4px; height: 1px; background: currentColor; }
 .shop-links svg { width: 22px; height: 22px; }
 .bag-count {
-  position: absolute; top: 3px; left: 24px; min-width: 17px; height: 17px; padding-inline: 4px; border-radius: 99px;
+  position: absolute; top: 3px; inset-inline-start: 24px; min-width: 17px; height: 17px; padding-inline: 4px; border-radius: 99px;
   background: var(--ink); color: var(--white); font-size: 0.66rem; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 900px) { .shop-links .wide { display: none; } }

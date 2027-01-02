@@ -15,18 +15,18 @@ export const SHOP_ENABLED = process.env.NEXT_PUBLIC_SHOP_ENABLED === "true";
 /** Where the site's server finds the store API. */
 export const apiUrl = (env: Env): string => (env.API_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
-/** Every address under src/app/(store). */
+/** Every address under src/app/(site)/[lang]/(store), without its language. */
 const STORE_PAGES = ["/shop/:path*", "/bag", "/saved", "/account/:path*", "/checkout", "/order", "/track"];
 
 type Rewrite = { source: string; destination: string };
 
 /**
  * On: /api/v1/* goes to the store API (server/), so the browser only ever talks to this site.
- * Off: the store's pages go to an address that doesn't exist, which serves the site's ready-made
- * 404 page. (notFound() inside those pages would send an empty page until JavaScript runs.)
+ * Off: the store's pages go to an address that doesn't exist, in the same language, which shows the
+ * site's 404 page.
  */
 export function shopRewrites(env: Env): { beforeFiles: Rewrite[]; afterFiles: Rewrite[]; fallback: Rewrite[] } {
   return shopEnabled(env)
     ? { beforeFiles: [], afterFiles: [{ source: "/api/v1/:path*", destination: `${apiUrl(env)}/api/v1/:path*` }], fallback: [] }
-    : { beforeFiles: STORE_PAGES.map((source) => ({ source, destination: "/shop-is-off" })), afterFiles: [], fallback: [] };
+    : { beforeFiles: STORE_PAGES.flatMap((source) => [{ source, destination: "/en/shop-is-off" }, { source: `/ar${source}`, destination: "/ar/shop-is-off" }]), afterFiles: [], fallback: [] };
 }

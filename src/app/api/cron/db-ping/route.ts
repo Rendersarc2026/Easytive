@@ -1,12 +1,12 @@
-// Daily keep-alive for the Supabase database, called by Vercel Cron (see
-// vercel.json). Supabase pauses free-tier projects after about a week with no
+// Daily keep-alive for the Supabase database, called on the server by
+// deploy/systemd/easytive-db-ping.timer. Supabase pauses free-tier projects after about a week with no
 // activity; one small query a day prevents that. The same run switches off
 // (soft-deletes) expired sessions, old rate-limit counters and old sign-in failures,
 // locks and blocks.
 //
-// Vercel sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set
-// in the project's environment variables. Anything else gets a 401, so the
-// public can't use this route to hit the database.
+// The timer sends "Authorization: Bearer <CRON_SECRET>". Anything else gets a 401,
+// and nginx doesn't expose /api/cron/ at all, so the public can't use this route
+// to hit the database.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";

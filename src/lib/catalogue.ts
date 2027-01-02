@@ -2,6 +2,8 @@
 // client components and tests can share it. The API that sends this shape is
 // server/src/modules/products.
 
+import type { Lang } from "@/i18n/config";
+
 export type Availability = "in_stock" | "low" | "sold_out";
 export type Variant = { id: string; sku: string; name: string; pricePaise: number; mrpPaise: number; availability: Availability };
 export type Category = { slug: string; name: string };
@@ -27,16 +29,14 @@ export type Product = {
   images: { src: string; alt: string }[];
 };
 
-export const AVAILABILITY_TEXT: Record<Availability, string> = { in_stock: "In stock", low: "Only a few left", sold_out: "Sold out" };
-
 /** 119900 → "Rs. 1,199"; paise are shown only when there are any. */
 export function formatPaise(paise: number): string {
   const digits = paise % 100 ? 2 : 0;
   return `Rs. ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
-export const SORTS = { featured: "Featured", "price-low": "Price, low to high", "price-high": "Price, high to low" } as const;
-export type Sort = keyof typeof SORTS;
+export const SORTS = ["featured", "price-low", "price-high"] as const;
+export type Sort = (typeof SORTS)[number];
 export type Filters = { category: string; q: string; sort: Sort; page: number };
 
 /** A product as lists show it. The rest comes with its own page. */
@@ -46,6 +46,9 @@ export type ProductCard = Pick<Product, "slug" | "name" | "descriptor" | "isSamp
   image: { src: string; alt: string } | null;
 };
 
+/** An order's dates, as read in India, where it is delivered. */
+export const orderDate = (lang: Lang, iso: string, dateStyle: "medium" | "long") => new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : "en-IN", { dateStyle, timeZone: "Asia/Kolkata" }).format(new Date(iso));
+
 /** Filters from the page address, which anyone can edit. */
 export function readFilters(params: Record<string, string | string[] | undefined>): Filters {
   const one = (key: string) => (typeof params[key] === "string" ? params[key].trim() : "");
@@ -54,7 +57,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
   return {
     category: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(category) ? category.slice(0, 140) : "",
     q: one("q").slice(0, 80).trim(),
-    sort: Object.hasOwn(SORTS, sort) ? (sort as Sort) : "featured",
+    sort: SORTS.find((s) => s === sort) ?? "featured",
     page: /^[1-9]\d{0,4}$/.test(one("page")) ? Number(one("page")) : 1,
   };
 }

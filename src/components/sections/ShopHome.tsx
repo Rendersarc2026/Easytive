@@ -1,10 +1,14 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import "@/app/(store)/shop.css";
+import "@/app/(site)/[lang]/(store)/shop.css";
 import { Arrow } from "@/components/icons";
+import { Emphasis } from "@/components/Emphasis";
 import { ProductCard, SampleNote } from "@/components/shop/ProductCard";
 import { getProductPage } from "@/data/shop";
-import { moments, shopFaq, statementImages } from "@/data/shop-content";
+import { momentImages, statementImages } from "@/data/shop-content";
+import { localePath } from "@/i18n/config";
+import { rich } from "@/i18n/rich";
+import { currentDict } from "@/i18n/server";
 
 // Store sections of the home page, from the approved design. ShopIntro goes
 // between the hero and the intro, ShopFaq after the journal.
@@ -21,6 +25,8 @@ function Chip({ src }: { src: StaticImageData }) {
 }
 
 export async function ShopIntro() {
+  const { lang, t } = await currentDict();
+  const text = t.shopHome;
   const loaded = await getProductPage().catch((err: unknown) => {
     // On the live site the error must go on: the page then keeps its last good copy.
     if (process.env.NODE_ENV !== "development") throw err;
@@ -39,16 +45,16 @@ export async function ShopIntro() {
           <div className="wrap">
             <div className="shead">
               <h2 id="home-shop-title">
-                Designed around your <em>daily rhythm</em>
+                <Emphasis text={text.products} />
               </h2>
-              <Link className="link" href="/shop">
-                Shop all <Arrow />
+              <Link className="link" href={localePath(lang, "/shop")}>
+                {text.all} <Arrow />
               </Link>
             </div>
-            <SampleNote products={products} />
+            <SampleNote products={products} text={t.shop.sample} />
             <div className="grid">
               {products.map((p) => (
-                <ProductCard key={p.slug} product={p} heading="h3" />
+                <ProductCard key={p.slug} product={p} lang={lang} text={t.shop.card} heading="h3" />
               ))}
             </div>
           </div>
@@ -56,29 +62,26 @@ export async function ShopIntro() {
       )}
       <section className="statement">
         <div className="wrap">
-          <h2>
-            A calm, daily <Chip src={statementImages.a} /> approach to urinary wellness, designed <Chip src={statementImages.b} /> for consistency{" "}
-            <Chip src={statementImages.c} />, not urgency.
-          </h2>
+          <h2>{rich(text.statement, { a: <Chip src={statementImages.a} />, b: <Chip src={statementImages.b} />, c: <Chip src={statementImages.c} /> })}</h2>
         </div>
       </section>
       <section className="moments" aria-labelledby="moments-title">
         <div className="wrap">
           <div className="shead">
             <h2 id="moments-title">
-              Life, without the <em>washroom map</em>
+              <Emphasis text={text.momentsTitle} />
             </h2>
           </div>
           {/* Focusable so the row can be scrolled with the keyboard on small screens. */}
           <div className="mgrid" tabIndex={0} role="group" aria-labelledby="moments-title">
-            {moments.map((m) => (
-              <figure key={m.label}>
+            {momentImages.map(({ name, src }) => (
+              <figure key={name}>
                 <div className="ph">
-                  <Image src={m.src} alt={m.alt} fill placeholder="blur" sizes="(min-width: 1000px) 19vw, 280px" unoptimized />
+                  <Image src={src} alt={text.moments[name].alt} fill placeholder="blur" sizes="(min-width: 1000px) 19vw, 280px" unoptimized />
                 </div>
                 <figcaption>
-                  <small>{m.label}</small>
-                  <span>{m.line}</span>
+                  <small>{text.moments[name].label}</small>
+                  <span>{text.moments[name].line}</span>
                 </figcaption>
               </figure>
             ))}
@@ -89,14 +92,15 @@ export async function ShopIntro() {
   );
 }
 
-export function ShopFaq() {
+export async function ShopFaq() {
+  const text = (await currentDict()).t.shopHome;
   return (
     <section className="faq" aria-labelledby="faq-title">
       <div className="wrap">
         <h2 id="faq-title">
-          Questions, <em>answered.</em>
+          <Emphasis text={text.faqTitle} />
         </h2>
-        <Questions items={shopFaq} />
+        <Questions items={text.faq} />
       </div>
     </section>
   );
@@ -107,7 +111,8 @@ export function Questions({ items }: { items: { question: string; answer: string
   return (
     <div className="qas">
       {items.map((f) => (
-        <details key={f.question}>
+        // Questions written in the admin are in English.
+        <details key={f.question} dir="auto">
           <summary>{f.question}</summary>
           <p>{f.answer}</p>
         </details>
