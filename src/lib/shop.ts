@@ -16,7 +16,7 @@ export const SHOP_ENABLED = process.env.NEXT_PUBLIC_SHOP_ENABLED === "true";
 export const apiUrl = (env: Env): string => (env.API_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
 /** Every address under src/app/(store). */
-const STORE_PAGES = ["/shop/:path*", "/bag", "/saved", "/account/:path*", "/checkout", "/order"];
+const STORE_PAGES = ["/shop/:path*", "/bag", "/saved", "/account/:path*", "/checkout", "/order", "/track"];
 
 type Rewrite = { source: string; destination: string };
 

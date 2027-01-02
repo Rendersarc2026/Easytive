@@ -144,6 +144,7 @@ Moving orders through their states; admin search, more filters, invoices, cancel
 
 ### Phase 5: Shipping and messages *(weeks 3–4)*
 Shiprocket: PIN check, order push, courier and AWB, label, manifest, pickup, tracking webhooks, failed delivery, return pickup. Email at each step. WhatsApp Cloud API: templates, consent, COD confirm/cancel, delivery log, auto-reply, email fallback.
+**Part 1 done 2 January 2027:** emails at each step, the message log, "Track my order", refunds the bank sends back. Design: `docs/superpowers/specs/2027-01-02-phase-5-order-messages-design.md`.
 **Done when:** one test order goes from payment to label to delivered with messages logged.
 **Needs:** Shiprocket API access, email sender, Meta account, number, approved templates.
 

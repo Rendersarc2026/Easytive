@@ -96,16 +96,19 @@ export type AdminOrder = Order & {
   skus: Record<string, string>;
   events: { id: string; type: string; detail: string; createdAt: string; by: string | null }[];
   payments: { id: string; status: string; method: string; amountPaise: number; providerOrderId: string | null; providerPaymentId: string | null; refundId: string }[];
+  /** What the customer was told, oldest first. */
+  messages: { id: string; channel: string; kind: string; status: "waiting" | "sending" | "sent" | "failed" | "dropped"; createdAt: string; dueAt: string; sentAt: string | null; tries: number; canResend: boolean }[];
 };
 
 export const listOrders = (query: Record<string, string>) => callPage<{ orders: OrderRow[]; refundsDue: number; toPack: number; requestsOpen: number } & Page>("/orders", query);
 export const getOrder = (id: string): Promise<AdminOrder | null> => call<{ order: AdminOrder }>("GET", `/orders/${encodeURIComponent(id)}`).then((res) => res.order, orNull);
-/** Both may wait for Razorpay, which can take a while to answer. */
+/** These may wait for Razorpay or the email service, which can take a while to answer. */
 const REFUND_WAIT_MS = 45_000;
 export type OrderStep = { action: string; from: string; courier?: string; trackingNumber?: string; cashReceived?: boolean; restock?: boolean; reason?: string };
 export const stepOrder = (id: string, step: OrderStep) => call<object>("POST", `/orders/${encodeURIComponent(id)}/step`, step, REFUND_WAIT_MS);
 export const answerRequest = (id: string, body: { accept: boolean; answer: string }) => call<object>("POST", `/orders/${encodeURIComponent(id)}/request`, body);
 export const refundOrder = (id: string) => call<object>("POST", `/orders/${encodeURIComponent(id)}/refund`, {}, REFUND_WAIT_MS);
+export const resendMessage = (id: string, messageId: string) => call<object>("POST", `/orders/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/send`, {}, REFUND_WAIT_MS);
 export const getInvoice = (id: string): Promise<Response | null> => request("GET", `/orders/${encodeURIComponent(id)}/invoice.pdf`).catch(orNull);
 
 // ---- Customers and sales --------------------------------------------------------------

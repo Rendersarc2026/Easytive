@@ -38,3 +38,9 @@ export const attemptLimiter = ({ windowMs, limit, failuresOnly = false, failed =
       throw new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a while and try again.");
     },
   });
+
+/** A key for attemptLimiter: the email address typed, so nobody's inbox can be flooded from many places. */
+export const byEmail = (req: Request): string | null => {
+  const sent: unknown = (req.body as { email?: unknown } | undefined)?.email;
+  return typeof sent === "string" ? sent.trim().toLowerCase() : null;
+};

@@ -103,6 +103,11 @@ function SignedOut() {
             Forgotten password?
           </button>
         )}
+        {mode === "sign-in" && (
+          <Link className="text-btn" href="/track">
+            Track an order without an account
+          </Link>
+        )}
       </div>
     </div>
   );

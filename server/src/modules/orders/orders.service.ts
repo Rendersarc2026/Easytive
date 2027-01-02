@@ -5,6 +5,8 @@ import type { Customer } from "../../middleware/shopper.js";
 import { pageOf, skipped, type Asked } from "../../shared/pages.js";
 import { readSettings } from "../settings/settings.service.js";
 import { orderCode } from "./holds.js";
+import { canResend } from "./messages.js";
+import { queue } from "./queue.js";
 import { whatCanBeAsked } from "./requests.js";
 
 const missing = () => new ApiError(404, "not_found", "Order not found.");
@@ -44,6 +46,12 @@ export async function findOrderId(db: Db, id: string, key: string | null, custom
   return order.id;
 }
 
+/** For someone who lost their link: emails it to the address the order has. Says nothing about whether there is one. */
+export async function findByEmail(db: Db, number: number, email: string): Promise<void> {
+  const order = await db.order.findFirst({ where: { number, email, isActive: true, OR: [{ confirmedAt: { not: null } }, { paymentStatus: { not: "unpaid" } }] }, select: { id: true } });
+  if (order) await db.$transaction((tx) => queue(tx, order.id, "link"));
+}
+
 /** For the customer's own page: also what they can still ask for. */
 export async function viewOrder(db: Db, id: string) {
   const [order, settings] = await Promise.all([db.order.findUniqueOrThrow({ where: { id }, include: parts }), readSettings(db)]);
@@ -66,8 +74,10 @@ export async function customerOrders(db: Db, customerId: string, before?: number
 // ---- Admin -------------------------------------------------------------------------
 
 export const ORDER_FILTERS = ["confirmed", "packed", "shipped", "delivered", "returned", "pending", "expired", "cancelled", "refund", "request"] as const;
+/** A payment to send back, or one the bank didn't take back. */
+const UNREFUNDED = ["refund_due", "refund_failed"];
 /** Money to send back: a payment through Razorpay, or cash after a return. */
-const owed = { OR: [{ payments: { some: { status: "refund_due" } } }, { paymentStatus: "refund_due" }] } satisfies Prisma.OrderWhereInput;
+const owed = { OR: [{ payments: { some: { status: { in: UNREFUNDED } } } }, { paymentStatus: "refund_due" }] } satisfies Prisma.OrderWhereInput;
 const asking = { requests: { some: { status: "open", isActive: true } } } satisfies Prisma.OrderWhereInput;
 
 /** An order number, a phone number however it is written, or part of a name, email address or tracking number. */
@@ -90,7 +100,7 @@ export async function listOrders(db: Db, { q, customer, filter, ...asked }: { q?
   };
   const page = pageOf(await db.order.count({ where }), asked);
   const [rows, refundsDue, toPack, requestsOpen] = await Promise.all([
-    db.order.findMany({ where, orderBy: { number: "desc" }, skip: skipped(page), take: page.size, include: { items: { select: { quantity: true } }, payments: { where: { status: "refund_due" }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
+    db.order.findMany({ where, orderBy: { number: "desc" }, skip: skipped(page), take: page.size, include: { items: { select: { quantity: true } }, payments: { where: { status: { in: UNREFUNDED } }, select: { id: true } }, requests: { where: { status: "open", isActive: true }, select: { kind: true } } } }),
     db.order.count({ where: { isActive: true, ...owed } }),
     db.order.count({ where: { isActive: true, status: "confirmed" } }),
     db.order.count({ where: { isActive: true, ...asking } }),
@@ -120,7 +130,7 @@ export async function listOrders(db: Db, { q, customer, filter, ...asked }: { q?
 export async function adminOrder(db: Db, id: string) {
   const order = await db.order.findFirst({
     where: { id, isActive: true },
-    include: { ...parts, events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, payments: { orderBy: { id: "asc" } } },
+    include: { ...parts, events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, payments: { orderBy: { id: "asc" } }, messages: { where: { isActive: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
   });
   if (!order) throw missing();
   const actors = [...new Set(order.events.flatMap((e) => e.actorId ?? []))];
@@ -132,5 +142,6 @@ export async function adminOrder(db: Db, id: string) {
     skus: Object.fromEntries(order.items.map((i) => [i.variantId, i.sku])),
     events: order.events.map(({ id: eventId, type, detail, createdAt, actorId }) => ({ id: eventId, type, detail, createdAt, by: actorId && (emails.get(actorId) ?? null) })),
     payments: order.payments.map((p) => ({ id: p.id, status: p.status, method: p.method, amountPaise: p.amountPaise, providerOrderId: p.providerOrderId, providerPaymentId: p.providerPaymentId, refundId: p.refundId, updatedAt: p.updatedAt })),
+    messages: order.messages.map((m) => ({ id: m.id, channel: m.channel, kind: m.kind, status: m.status, createdAt: m.createdAt, dueAt: m.dueAt, sentAt: m.sentAt, tries: m.tries, canResend: canResend(m, order) })),
   };
 }

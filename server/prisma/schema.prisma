@@ -321,10 +321,6 @@ model Order {
   confirmedAt    DateTime?         @map("confirmed_at") @db.Timestamptz(6)
   /// The time to ask for a return runs from here.
   deliveredAt    DateTime?         @map("delivered_at") @db.Timestamptz(6)
-  /// When sending the confirmation began. Old, with no emailedAt: it was cut off, and is tried again.
-  emailingAt     DateTime?         @map("emailing_at") @db.Timestamptz(6)
-  /// When the confirmation email went. Null on a confirmed order means it is still owed.
-  emailedAt      DateTime?         @map("emailed_at") @db.Timestamptz(6)
   isActive       Boolean           @default(true) @map("is_active")
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -336,6 +332,7 @@ model Order {
   redemption     CouponRedemption?
   invoice        Invoice?
   requests       OrderRequest[]
+  messages       Message[]
 
   @@index([customerId])
   @@index([cartId])
@@ -407,6 +404,35 @@ model OrderEvent {
   @@schema("shop")
 }
 
+/// What we tell customers about an order: both the queue and the record. The
+/// text is written from the order when it is sent, and is not kept.
+model Message {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  orderId   String    @map("order_id") @db.Uuid
+  /// email. Later also whatsapp.
+  channel   String    @default("email")
+  /// See WAITS in src/modules/orders/queue.ts.
+  kind      String
+  /// For a refund, its amount.
+  detail    String    @default("")
+  /// waiting, sending, sent, failed (given up) or dropped (no longer true when its time came).
+  status    String    @default("waiting")
+  dueAt     DateTime  @map("due_at") @db.Timestamptz(6)
+  tries     Int       @default(0)
+  /// When sending began. Old and still "sending": it was cut off, and is tried again.
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(6)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order     Order     @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([status, dueAt])
+  @@map("message_log")
+  @@schema("shop")
+}
+
 /// One per Razorpay order; a second, unexpected payment gets a row of its own.
 model Payment {
   id                String   @id @default(uuid(7)) @db.Uuid
@@ -417,7 +443,7 @@ model Payment {
   /// Empty on a refunded payment if Razorpay only said it had been sent back already.
   refundId          String   @default("") @map("refund_id")
   amountPaise       Int      @map("amount_paise")
-  /// created, captured, refund_due or refunded.
+  /// created, captured, refund_due, refunded, refund_failed (the bank sent it back) or paid_back (then sent by hand).
   status            String   @default("created")
   /// upi, card, netbanking…
   method            String   @default("")

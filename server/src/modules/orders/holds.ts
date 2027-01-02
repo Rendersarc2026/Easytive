@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { issueInvoice } from "../invoices/invoices.service.js";
+import { queue } from "./queue.js";
 
 // The three things that can happen to an order's stock: taken, given back, or
 // sold. Each runs inside the caller's transaction, with the order's row locked.
@@ -60,6 +61,7 @@ export async function restock(tx: Tx, order: LockedOrder): Promise<void> {
 export async function confirm(tx: Tx, order: LockedOrder, paymentStatus: "paid" | "unpaid"): Promise<void> {
   await tx.order.update({ where: { id: order.id }, data: { status: "confirmed", paymentStatus, holdsStock: true, holdExpiresAt: null, confirmedAt: new Date() } });
   await note(tx, order.id, "confirmed");
+  await queue(tx, order.id, "confirmed");
   // Takes what was bought out of the bag, and leaves anything added since.
   for (const { variantId, quantity } of order.items) {
     await tx.$executeRaw`

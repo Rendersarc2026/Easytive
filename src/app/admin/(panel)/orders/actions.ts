@@ -3,7 +3,7 @@
 // Moving an order along, cancelling and refunding. The store API decides what is allowed.
 
 import { refresh, updateTag } from "next/cache";
-import { answerRequest, refundOrder, stepOrder, StoreApiError } from "@/data/shop-admin";
+import { answerRequest, refundOrder, resendMessage, stepOrder, StoreApiError } from "@/data/shop-admin";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "../stay-form";
 
@@ -59,4 +59,9 @@ export async function answerCustomer(_state: FormState, fd: FormData): Promise<F
 export async function sendRefund(_state: FormState, fd: FormData): Promise<FormState> {
   await requireUser();
   return attempt(() => refundOrder(String(fd.get("id") ?? "")));
+}
+
+export async function sendAgain(_state: FormState, fd: FormData): Promise<FormState> {
+  await requireUser();
+  return attempt(() => resendMessage(String(fd.get("id") ?? ""), String(fd.get("messageId") ?? "")));
 }

@@ -2,7 +2,6 @@ import { createHmac, randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { expireHolds, tidy } from "../src/modules/orders/sweep.js";
-import { sendConfirmations } from "../src/modules/orders/emails.js";
 import { adminSession, admin, app, bank, db, KEY_SECRET, newEmail, onSale, outbox, services, shopper, signUp, unique, WEBHOOK_SECRET, type Shopper } from "./helpers.js";
 
 afterEach(() => void (bank.down = false));
@@ -561,29 +560,6 @@ describe("when the time runs out", () => {
     expect((await order(o.browser)).status).toBe(201);
     await webhook("payment.captured", bank.pay(o.payment.orderId)).expect(200);
     expect(await row(o.id)).toMatchObject({ status: "expired", paymentStatus: "refund_due" });
-  });
-
-  test("a confirmation cut off by a restart is sent again, but not while it is still going out", async () => {
-    const o = await waiting();
-    const began = (minutesAgo: number) => db.order.update({ where: { id: o.id }, data: { status: "confirmed", confirmedAt: new Date(), emailingAt: new Date(Date.now() - minutesAgo * MINUTE) } });
-    const sent = () => outbox.filter((m) => m.to === o.email).length;
-    await began(1);
-    await sendConfirmations(db, services, o.id);
-    expect(sent()).toBe(0);
-    await began(11);
-    await sendConfirmations(db, services, o.id);
-    await sendConfirmations(db, services, o.id);
-    expect(sent()).toBe(1);
-  });
-
-  test("a confirmation that could not be sent is sent later", async () => {
-    const o = await waiting();
-    const broken = { ...services, send: () => Promise.reject(new Error("no")) };
-    await db.order.update({ where: { id: o.id }, data: { status: "confirmed", confirmedAt: new Date() } });
-    await sendConfirmations(db, broken, o.id);
-    expect((await row(o.id)).emailedAt).toBeNull();
-    await sendConfirmations(db, services, o.id);
-    expect(outbox.filter((m) => m.to === o.email)).toHaveLength(1);
   });
 
   test("old guest bags and links are closed; bags in use are not", async () => {

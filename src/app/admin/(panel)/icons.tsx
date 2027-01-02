@@ -13,6 +13,7 @@ const paths = {
   pack: <path d="m12 3 8 4.3v9.4L12 21l-8-4.3V7.3L12 3ZM4 7.3l8 4.3 8-4.3M12 11.6V21" />,
   ship: <><path d="M9 17h5V6H2.5v11H5M14 9.5h4l3.5 3.7V17H19" /><circle cx="7" cy="17.5" r="2" /><circle cx="17" cy="17.5" r="2" /></>,
   answer: <path d="M4 5h16v11h-9l-5 4v-4H4V5Z" />,
+  send: <path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4 17-6.5Z" />,
   refund: <path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5 5 0 0 1 0 10h-3" />,
   shop: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   key: <><circle cx="8" cy="15.5" r="4" /><path d="m11 12.5 8-8M16 7.5l2.5 2.5" /></>,

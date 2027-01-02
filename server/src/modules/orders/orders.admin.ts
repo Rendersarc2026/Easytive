@@ -8,6 +8,7 @@ import { invoicePdf } from "../invoices/pdf.js";
 import { idParams } from "../products/products.schema.js";
 import { readSettings, saveSettings, settingsShape } from "../settings/settings.service.js";
 import { adminOrder, listOrders, ORDER_FILTERS } from "./orders.service.js";
+import { resend } from "./messages.js";
 import { answerBody, answerRequest } from "./requests.js";
 import { sendRefunds, stepBody, takeStep } from "./steps.js";
 
@@ -41,6 +42,13 @@ export function adminOrderRoutes(services: StoreServices): Router {
     endpoint({ params: idParams }, async ({ params }, _req, res) => {
       const { id } = await adminOrder(db, params.id);
       if (!(await sendRefunds(services, id, adminId(res)))) throw new ApiError(502, "refund_failed", "The refund did not go through. Trying again is safe: it is never sent twice.");
+      res.json({ order: await adminOrder(db, id) });
+    }),
+  );
+  router.post(
+    "/orders/:id/messages/:messageId/send",
+    endpoint({ params: idParams.extend({ messageId: idParams.shape.id }) }, async ({ params: { id, messageId } }, _req, res) => {
+      await resend(db, services, id, messageId);
       res.json({ order: await adminOrder(db, id) });
     }),
   );

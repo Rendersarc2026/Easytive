@@ -5,7 +5,8 @@ import { rupees } from "../../lib/rupees.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { PaymentProvider } from "../../providers/razorpay.js";
 import { lockOrder, note, release, restock, type LockedOrder, type Tx } from "./holds.js";
-import { settleRequest } from "./requests.js";
+import { queue, queueRefund } from "./queue.js";
+import { ALREADY_SHIPPED, settleRequest } from "./requests.js";
 
 // What staff can do to an order: move it one step on, one step back, cancel it,
 // or record that it came back.
@@ -20,7 +21,7 @@ const FROM = {
   undo: ["packed", "shipped", "delivered"],
   cancel: ["confirmed", "packed"],
   return: ["delivered"],
-  paid_back: ["returned"],
+  paid_back: ["confirmed", "packed", "shipped", "delivered", "returned", "expired", "cancelled"],
 } satisfies Record<string, string[]>;
 type Action = keyof typeof FROM;
 
@@ -74,7 +75,8 @@ async function act(tx: Tx, order: LockedOrder, step: Step, actorId: string): Pro
       return void (await say("packed"));
     case "ship":
       await change({ status: "shipped", courier: step.courier, trackingNumber: step.trackingNumber });
-      await settleRequest(tx, order.id, "cancel", "declined", "It had already been handed to the courier.", actorId);
+      await settleRequest(tx, order.id, "cancel", "declined", ALREADY_SHIPPED, actorId);
+      await queue(tx, order.id, "shipped");
       return void (await say("shipped", [step.courier, step.trackingNumber].filter(Boolean).join(", ")));
     case "deliver": {
       if (byCash && step.cashReceived === undefined) {
@@ -83,6 +85,7 @@ async function act(tx: Tx, order: LockedOrder, step: Step, actorId: string): Pro
       const paid = byCash && step.cashReceived;
       await change({ status: "delivered", deliveredAt: new Date(), ...(paid && { paymentStatus: "paid" }) });
       await say("delivered");
+      await queue(tx, order.id, "delivered");
       if (paid) await say("cash_received", rupees(order.totalPaise));
       return;
     }
@@ -98,6 +101,7 @@ async function act(tx: Tx, order: LockedOrder, step: Step, actorId: string): Pro
     case "cancel": {
       await release(tx, order, step.reason, { as: "cancelled", actorId });
       await settleRequest(tx, order.id, "cancel", "accepted", "", actorId);
+      await queue(tx, order.id, "cancelled");
       return oweBack();
     }
     case "return": {
@@ -105,13 +109,20 @@ async function act(tx: Tx, order: LockedOrder, step: Step, actorId: string): Pro
       await change({ status: "returned", holdsStock: !step.restock });
       await settleRequest(tx, order.id, "return", "accepted", "", actorId);
       await say("returned", `${step.reason}. ${step.restock ? "Put back in stock" : "Not put back in stock"}`);
+      await queue(tx, order.id, "returned");
       return oweBack();
     }
-    case "paid_back":
-      // Cash can't go back through Razorpay, so someone sends it and says so.
-      if (!byCash || order.paymentStatus !== "refund_due") throw wrongStep();
-      await change({ paymentStatus: "refunded" });
-      return void (await say("refunded", `${rupees(order.totalPaise)}, sent by hand`));
+    case "paid_back": {
+      // Money that can't go back through Razorpay (cash, or a refund the bank sent back), so someone sends it and says so.
+      const failed = await tx.payment.findMany({ where: { orderId: order.id, status: "refund_failed" }, select: { id: true, amountPaise: true } });
+      if (!failed.length && !(byCash && order.status === "returned" && order.paymentStatus === "refund_due")) throw wrongStep();
+      await tx.payment.updateMany({ where: { id: { in: failed.map((p) => p.id) } }, data: { status: "paid_back" } });
+      const allSent = !(await tx.payment.count({ where: { orderId: order.id, status: "refund_due" } }));
+      if (allSent && order.paymentStatus === "refund_due") await change({ paymentStatus: "refunded" });
+      const amount = rupees(failed.length ? failed.reduce((sum, p) => sum + p.amountPaise, 0) : order.totalPaise);
+      await say("refunded", `${amount}, sent by hand`);
+      return queueRefund(tx, order.id, "paid_back", amount, allSent);
+    }
   }
 }
 
@@ -137,9 +148,10 @@ export async function sendRefunds({ db, provider, logger }: Bank, orderId: strin
           if (refundId) await tx.payment.updateMany({ where: { id, refundId: "" }, data: { refundId } });
           return;
         }
-        const left = await tx.payment.count({ where: { orderId, status: "refund_due" } });
+        const left = await tx.payment.count({ where: { orderId, status: { in: ["refund_due", "refund_failed"] } } });
         if (!left && order.paymentStatus === "refund_due") await tx.order.update({ where: { id: orderId }, data: { paymentStatus: "refunded" } });
         await note(tx, orderId, "refunded", rupees(amountPaise), actorId);
+        await queueRefund(tx, orderId, "refunded", rupees(amountPaise), !left);
       });
     } catch (err) {
       logger.error({ err }, "refund not sent");
@@ -147,4 +159,24 @@ export async function sendRefunds({ db, provider, logger }: Bank, orderId: strin
     }
   }
   return allSent;
+}
+
+/**
+ * Razorpay says the bank sent a refund back. It is not tried again: their
+ * documents don't say that is safe. An owner sorts it out, then marks it as sent.
+ * Only pass a refund from a signed webhook.
+ */
+export async function refundFailed(db: Db, refund: { id: string; paymentId: string; amountPaise: number }): Promise<boolean> {
+  const payment = await db.payment.findFirst({ where: { provider: "razorpay", providerPaymentId: refund.paymentId }, select: { id: true, orderId: true, amountPaise: true } });
+  if (!payment) return false;
+  return db.$transaction(async (tx) => {
+    const order = await lockOrder(tx, payment.orderId);
+    // Ours by its id. Or we never learnt the id, or are about to: then a refund of the whole payment.
+    const ours = [{ refundId: refund.id }, ...(refund.amountPaise === payment.amountPaise ? [{ refundId: "" }] : [])];
+    const { count } = await tx.payment.updateMany({ where: { id: payment.id, status: { in: ["refunded", "refund_due"] }, OR: ours }, data: { status: "refund_failed", refundId: refund.id } });
+    if (!count) return false;
+    if (order.paymentStatus === "refunded") await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "refund_due" } });
+    await note(tx, order.id, "refund_failed", rupees(refund.amountPaise));
+    return true;
+  });
 }

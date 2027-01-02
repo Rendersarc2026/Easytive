@@ -6,12 +6,14 @@ import { requireUser } from "@/lib/auth";
 import { formatPaise } from "@/lib/catalogue";
 import { SHOP_ENABLED } from "@/lib/shop";
 import { STATES } from "../../../../../../server/src/shared/states";
-import { eventLabel, paymentLabel, STATUSES, when } from "../labels";
-import { RefundForm, Steps } from "./steps";
+import { RowActions, RowButton } from "../../row-action";
+import { sendAgain } from "../actions";
+import { eventLabel, messageLabel, messageState, paymentLabel, STATUSES, when } from "../labels";
+import { PaidBackForm, RefundForm, Steps } from "./steps";
 
 export const metadata: Metadata = { title: "Order" };
 
-const PAYMENTS: Record<string, string> = { created: "Not paid", captured: "Received", refund_due: "To refund", refunded: "Refunded" };
+const PAYMENTS: Record<string, string> = { created: "Not paid", captured: "Received", refund_due: "To refund", refunded: "Refunded", refund_failed: "Refund sent back by the bank", paid_back: "Paid back by hand" };
 
 export default async function OrderAdminPage({ params }: PageProps<"/admin/orders/[id]">) {
   const user = await requireUser();
@@ -21,7 +23,8 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
   if (!order) notFound();
   const { address: a, totals: t } = order;
   const refunds = order.payments.filter((p) => p.status === "refund_due");
-  const state = { ...order, refundDue: refunds.length > 0 || order.paymentStatus === "refund_due" };
+  const failed = order.payments.filter((p) => p.status === "refund_failed");
+  const state = { ...order, refundDue: refunds.length + failed.length > 0 || order.paymentStatus === "refund_due" };
   const totals = [
     ["Subtotal", t.subtotalPaise],
     ...(t.discountPaise ? [[`Discount${order.couponCode ? ` (${order.couponCode})` : ""}`, -t.discountPaise]] : []),
@@ -53,6 +56,14 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
             <strong>This customer is owed a refund.</strong> The history below says why.
           </p>
           {isOwner && <RefundForm id={order.id} paise={refunds.reduce((sum, p) => sum + p.amountPaise, 0)} />}
+        </div>
+      )}
+      {failed.length > 0 && (
+        <div className="pa-alert">
+          <p>
+            <strong>The bank sent this customer’s refund back.</strong> Look up {failed.map((p) => p.refundId).join(", ")} in your Razorpay dashboard. Send the money from there, or by bank transfer or UPI, then mark it here.
+          </p>
+          {isOwner && <PaidBackForm id={order.id} status={order.status} paise={failed.reduce((sum, p) => sum + p.amountPaise, 0)} />}
         </div>
       )}
       <div className="a-cards">
@@ -168,6 +179,39 @@ export default async function OrderAdminPage({ params }: PageProps<"/admin/order
                       <td data-label="Method">{p.method || "-"}</td>
                       <td data-label="Razorpay payment">{p.providerPaymentId ?? "-"}</td>
                       <td data-label="Razorpay order">{p.providerOrderId ?? "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        {order.messages.length > 0 && (
+          <div className="a-card">
+            <h2>Emails to the customer</h2>
+            <div className="pa-tablewrap" tabIndex={0} role="group" aria-label="Emails to the customer">
+              <table className="pa-table">
+                <thead>
+                  <tr>
+                    <th scope="col">About</th>
+                    <th scope="col">State</th>
+                    {isOwner && <th scope="col">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {order.messages.map((m) => (
+                    <tr key={m.id}>
+                      <td data-label="About">{messageLabel(m.kind)}</td>
+                      <td data-label="State">{messageState(m)}</td>
+                      {isOwner && (
+                        <td>
+                          {m.canResend && (
+                            <RowActions>
+                              <RowButton icon="send" label="Send again" of={messageLabel(m.kind)} action={sendAgain} fields={{ id: order.id, messageId: m.id }} confirm={{ title: "Send this email again?", message: "The customer gets it once more, with the order as it is now.", mild: true }} />
+                            </RowActions>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

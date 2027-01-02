@@ -2,8 +2,8 @@ import type { Logger } from "pino";
 import type { Db } from "../../db.js";
 import type { SendEmail } from "../../providers/email.js";
 import type { PaymentProvider } from "../../providers/razorpay.js";
-import { sendConfirmations } from "./emails.js";
 import { lockOrder, release } from "./holds.js";
+import { sendMessages } from "./messages.js";
 import { check } from "./settle.js";
 
 // Work that is due whatever visitors do. It is found by looking in the
@@ -58,7 +58,7 @@ export function startSweeping(deps: Dependencies): () => Promise<void> {
   const round = async () => {
     try {
       await expireHolds(deps);
-      await sendConfirmations(deps.db, deps);
+      await sendMessages(deps.db, deps);
       if (Date.now() - tidied > DAY / 24) {
         await tidy(deps.db);
         tidied = Date.now();

@@ -1,9 +1,9 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
 import type { Db } from "../../db.js";
 import { PASSWORD_MAX, PASSWORD_MIN } from "../../lib/password.js";
 import { TOKEN } from "../../lib/tokens.js";
-import { attemptLimiter } from "../../middleware/rate-limit.js";
+import { attemptLimiter, byEmail } from "../../middleware/rate-limit.js";
 import { customerOf, endSession, sessionToken, shopperOf, startSession, type Customer, type ShopCookies } from "../../middleware/shopper.js";
 import { endpoint } from "../../middleware/validate.js";
 import type { SendEmail } from "../../providers/email.js";
@@ -18,10 +18,6 @@ const signInBody = z.object({ email, password: z.string().min(1).max(PASSWORD_MA
 const passwordBody = z.object({ token: z.string().regex(TOKEN), password: z.string().min(PASSWORD_MIN).max(PASSWORD_MAX), name: name.optional() });
 
 const MINUTE = 60_000;
-const byEmail = (req: Request) => {
-  const sent: unknown = (req.body as { email?: unknown } | undefined)?.email;
-  return typeof sent === "string" ? sent.trim().toLowerCase() : null;
-};
 
 type Dependencies = { db: Db; cookies: ShopCookies; send: SendEmail; siteUrl: string };
 

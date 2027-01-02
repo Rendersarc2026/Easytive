@@ -24,6 +24,9 @@ export const paymentEntity = z
   .object({ id: z.string().min(1), order_id: z.string().nullish(), amount: z.number().int(), currency: z.string(), status: z.string(), method: z.string().nullish() })
   .transform((p): ProviderPayment => ({ id: p.id, orderId: p.order_id ?? null, amountPaise: p.amount, currency: p.currency, status: p.status, method: p.method ?? "" }));
 
+/** The refund inside a webhook. */
+export const refundEntity = z.object({ id: z.string().min(1), payment_id: z.string().min(1), amount: z.number().int() }).transform((r) => ({ id: r.id, paymentId: r.payment_id, amountPaise: r.amount }));
+
 function matches(secret: string, message: string | Buffer, signature: string): boolean {
   const expected = createHmac("sha256", secret).update(message).digest();
   const given = Buffer.from(/^[0-9a-f]{64}$/i.test(signature) ? signature : "", "hex");

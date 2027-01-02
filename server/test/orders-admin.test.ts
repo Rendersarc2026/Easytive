@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { invoiceLines, printableLines } from "../src/modules/invoices/pdf.js";
 import { DEFAULTS } from "../src/modules/settings/settings.service.js";
-import { admin, adminSession, db, newEmail, onSale, shopper } from "./helpers.js";
+import { sendMessages } from "../src/modules/orders/messages.js";
+import { admin, adminSession, db, newEmail, onSale, outbox, services, shopper } from "./helpers.js";
 
 // Changes the shared settings, so everything that depends on them is in this one file.
 
@@ -89,6 +90,35 @@ describe("settings", () => {
     expect(await step(id, { action: "paid_back", from: "returned" })).toMatchObject({ paymentStatus: "refunded" });
     expect(await due()).toBe(false);
     await api.post(`/orders/${id}/step`, { action: "paid_back", from: "returned" }).expect(409);
+  });
+
+  test("emails about a cash order say what to have ready, and never talk of a card refund", async () => {
+    const { body, res } = await buyWithCash();
+    const { id } = res.body.order;
+    const step = (action: string, from: string, more: object = {}) => api.post(`/orders/${id}/step`, { action, from, ...more }).expect(200);
+    const next = async () => {
+      await db.message.updateMany({ where: { orderId: id, status: "waiting" }, data: { dueAt: new Date() } });
+      await sendMessages(db, services, id);
+      return outbox.findLast((m) => m.to === body.email)!.text;
+    };
+    expect(await next()).toContain("to pay when it arrives");
+    await step("pack", "confirmed");
+    await step("ship", "packed", { courier: "Own delivery" });
+    const shipped = await next();
+    expect(shipped).toMatch(/Please keep Rs\. \d+ ready for the courier\./);
+    expect(shipped).not.toContain("Tracking number");
+    await step("deliver", "shipped", { cashReceived: true });
+    await next();
+    await step("return", "delivered", { reason: "Damaged", restock: false });
+    expect(await next()).toContain("As you paid in cash, we’ll contact you about how to send it.");
+    await step("paid_back", "returned");
+    expect(await next()).toMatch(/We’ve sent you Rs\. \d+ back, for order ET\d+\.\n/);
+
+    const unpaid = await buyWithCash();
+    await api.post(`/orders/${unpaid.res.body.order.id}/step`, { action: "cancel", from: "confirmed", reason: "x" }).expect(200);
+    await db.message.updateMany({ where: { orderId: unpaid.res.body.order.id }, data: { dueAt: new Date() } });
+    await sendMessages(db, services, unpaid.res.body.order.id);
+    expect(outbox.findLast((m) => m.to === unpaid.body.email)!.text).toContain("was cancelled. There is nothing to pay.");
   });
 
   test("a PIN code on the list is not served", async () => {

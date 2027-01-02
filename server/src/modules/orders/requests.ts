@@ -3,6 +3,7 @@ import type { Db } from "../../db.js";
 import { ApiError } from "../../middleware/errors.js";
 import type { Settings } from "../settings/settings.service.js";
 import { lockOrder, note, type Tx } from "./holds.js";
+import { queue } from "./queue.js";
 
 // What customers can ask for after ordering: to cancel, or to return. Asking
 // changes nothing by itself. Staff answer, and steps.ts does the rest.
@@ -40,6 +41,9 @@ export async function askFor(db: Db, orderId: string, { kind, reason }: z.output
   });
 }
 
+/** The answer when an order left before staff had seen its cancel request. */
+export const ALREADY_SHIPPED = "It had already been handed to the courier.";
+
 /** Closes an open request, if there is one. */
 export const settleRequest = (tx: Tx, orderId: string, kind: Kind, status: "accepted" | "declined", answer: string, actorId: string) =>
   tx.orderRequest.updateMany({ where: { orderId, kind, status: "open" }, data: { status, answer, actorId, answeredAt: new Date() } });
@@ -57,5 +61,6 @@ export async function answerRequest(db: Db, orderId: string, { accept, answer }:
     const status = accept ? "accepted" : "declined";
     await settleRequest(tx, orderId, open.kind as Kind, status, answer, actorId);
     await note(tx, orderId, `${open.kind}_${status}`, answer, actorId);
+    await queue(tx, orderId, accept ? "return_accepted" : open.kind === "cancel" ? "cancel_declined" : "return_declined");
   });
 }

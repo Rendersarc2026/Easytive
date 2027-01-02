@@ -6,6 +6,24 @@ Full plan: [ecommerce-development-plan.md](ecommerce-development-plan.md)
 Add an entry at the end of each phase, and whenever a decision changes the plan:
 date, what changed, why, how it was checked, what is open.
 
+## 2 January 2027: order emails, message log, "Track my order" (Phase 5, part 1)
+
+Built without waiting for the client. Emails are still files in `server/.outbox/`. Design: `docs/superpowers/specs/2027-01-02-phase-5-order-messages-design.md`.
+
+**New**
+- Customers get an email when an order is shipped, delivered, cancelled, returned or refunded, and when a request is answered. Each has the order's private link. None for "packed".
+- Emails about a step wait 5 minutes, so one undone in time is never sent. Cancelling and refunding together is one email.
+- Table `shop.message_log` (migration `order_messages`) is both the queue and the record, saved with the change itself. A failed email is tried 6 times over about 15 hours. The confirmation uses it too, in place of `order.emailed_at`.
+- The admin's order page lists these emails. Owners can send one again.
+- `/track`: a guest who lost the link gets it again by order number and email. The answer never tells whether the order exists.
+- A refund the bank sends back (`refund.failed` from Razorpay) shows as owed again. An owner sends the money, then marks it. There is no retry: Razorpay's documents don't say it is safe.
+
+**Decided:** no RabbitMQ or `pg-boss`. The reason staff type when cancelling stays private, as the form promises.
+
+**Checked:** 250 API tests, 32 site tests, and a browser run on `easytive_test` at 320, 390 and 1280 px.
+
+**Open:** a real sender address; a real `refund.failed` message (needs a public address); the client's word on `/track`.
+
 ## 31 December 2026: full check of phases 0 to 4 (bugs, security, phones)
 
 **Bugs fixed**

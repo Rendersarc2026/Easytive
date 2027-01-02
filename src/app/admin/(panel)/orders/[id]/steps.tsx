@@ -44,13 +44,13 @@ export function Steps({ order, isOwner }: { order: Order; isOwner: boolean }) {
           ) : (
             <details open>
               <summary>Accept the return</summary>
-              <Answer id={id} accept label="Accept return" hint="Tell the customer how to send it back. They see this on their order page. The refund comes after it arrives." />
+              <Answer id={id} accept label="Accept return" hint="Tell the customer how to send it back. We email this to them. The refund comes after it arrives." />
             </details>
           )}
           {isOwner && (
             <details>
               <summary>Say no</summary>
-              <Answer id={id} accept={false} label="Decline" hint="Say why. The customer sees this on their order page." />
+              <Answer id={id} accept={false} label="Decline" hint="Say why. We email this to the customer." />
             </details>
           )}
         </div>
@@ -151,6 +151,18 @@ export function RefundForm({ id, paise }: { id: string; paise: number }) {
   return (
     <StayForm action={sendRefund} label={`Refund ${amount}`} busy="Refunding…" confirm={{ title: `Refund ${amount}?`, message: "It goes back to the way the customer paid. This can’t be undone." }}>
       <input type="hidden" name="id" value={id} />
+    </StayForm>
+  );
+}
+
+/** For a refund the bank sent back, once the owner has sorted it out. */
+export function PaidBackForm({ id, status, paise }: { id: string; status: string; paise: number }) {
+  const amount = formatPaise(paise);
+  return (
+    <StayForm action={moveOrder} label={`Mark ${amount} as paid back`} busy="Saving…" confirm={{ title: `Mark ${amount} as paid back?`, message: "Do this once the money has gone. The customer gets an email saying so. This can’t be undone." }}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="from" value={status} />
+      <input type="hidden" name="action" value="paid_back" />
     </StayForm>
   );
 }

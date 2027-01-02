@@ -41,12 +41,15 @@ const Waiting = ({ children }: { children: string }) => (
   </p>
 );
 
-const Missing = ({ problem = "Open the link in your order email again. If you placed the order with an account, sign in first." }: { problem?: string }) => (
+const Missing = ({ problem = "Open the link in your order email again, or ask us for a new one. If you placed the order with an account, sign in first." }: { problem?: string }) => (
   <div className="shop-empty" role="alert">
     <h1>We can’t show this order</h1>
     <p>{problem}</p>
-    <Link className="btn btn-dark" href="/shop">
-      See the shop
+    <Link className="btn btn-dark" href="/track">
+      Get a new link
+    </Link>
+    <Link className="text-btn" href="/account">
+      Sign in
     </Link>
   </div>
 );

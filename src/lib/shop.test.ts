@@ -11,7 +11,7 @@ test("the shop is off unless SHOP_ENABLED is exactly true", () => {
 
 test("with the shop off nothing is forwarded, and shop addresses go to the usual 404 page", () => {
   for (const env of [{}, { API_URL: "http://127.0.0.1:4000" }]) {
-    assert.deepEqual(shopRewrites(env), { beforeFiles: ["/shop/:path*", "/bag", "/saved", "/account/:path*", "/checkout", "/order"].map((source) => ({ source, destination: "/shop-is-off" })), afterFiles: [], fallback: [] });
+    assert.deepEqual(shopRewrites(env), { beforeFiles: ["/shop/:path*", "/bag", "/saved", "/account/:path*", "/checkout", "/order", "/track"].map((source) => ({ source, destination: "/shop-is-off" })), afterFiles: [], fallback: [] });
   }
 });
 

@@ -104,6 +104,8 @@ npm run api db:migrate              # Create and apply a Prisma migration on eas
 - API routes under `/admin` are for owners unless `staffLimits` (`src/middleware/admin-session.ts`) names them.
 - Search, filter, sort and page every list in the database, never in the browser, in the shop and the admin: `pageNumber` (`src/middleware/validate.ts`), `pageOf` (`src/shared/pages.ts`) and an order with no ties in the API, `<Pager>` (`src/app/admin/(panel)/pager.tsx`) on the page. Row buttons are icons with a tooltip: `RowLink` and `RowButton` (`row-action.tsx`). Give every `<td>` in a `pa-table` a `data-label`: narrow screens show rows as cards. Make field ids with `useId`; Next.js keeps the last page hidden with its own.
 - Staff move orders through `takeStep` and return money through `sendRefunds` (`server/src/modules/orders/steps.ts`). For "a live order" use `STANDING` (`holds.ts`), never `status === "confirmed"`, which now means "not packed yet".
+- Tell customers something about an order with `queue()` (`server/src/modules/orders/queue.ts`), inside the transaction that makes the change; `messages.ts` sends it and retries. Words are in `emails.ts`. Never put staff's reason for cancelling or returning in them.
+- A refund the bank sent back is `refund_failed`, and is never asked for again by code: an owner marks it as paid back.
 - Razorpay is test mode only: `env.ts` refuses live keys. Razorpay's script is allowed on `/checkout` alone (`next.config.ts`), so link there with a plain `<a href>`, never `<Link>`.
 - An order opens with its account or the `X-Order-Key` header. Never put the key in a path or query.
 - Every store page needs its own `if (!SHOP_ENABLED) notFound()`; the layout's check alone still lets the build call the API.
@@ -118,13 +120,12 @@ Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 - The limit on wrong sign-in tries is kept in memory, so it resets when the API restarts. Fine with one API process; several would need a shared store.
 
 **Phase 3 (checkout and payment)**
-- Razorpay webhooks are tested only with messages we sign ourselves, because Razorpay can't reach this computer. The real test needs a public address: ask the user before opening one.
+- Razorpay webhooks are tested only with messages we sign ourselves, because Razorpay can't reach this computer. The real test needs a public address: ask the user before opening one. The webhook needs the events `payment.captured`, `order.paid`, `payment.failed` and `refund.failed`.
 - Invoices are samples until the client gives company details, GSTIN, HSN codes and GST rates.
 - The client's accountant must confirm the tax on delivery and the invoice layout.
 - Payments are in test mode. Going live needs the client's own Razorpay business account.
 
 **Phase 4 (orders and admin)**
-- A refund that later fails at the bank isn't shown in the admin. Can be built now; the real test needs the same public address.
 - The accountant must say whether cancelled and returned orders need a credit note. If so, it has to be built.
 - The return rules in Shop settings are placeholders until the client confirms them.
 
@@ -132,4 +133,7 @@ Phases 2, 3 and 4 are built. These are left; remove a line once it is done.
 - The API's limits by visitor address trust `X-Forwarded-For` from the proxy on its own machine. The server in front must replace that header, not add to it, or visitors can fake their address. If the site and API end up on different machines, change `trust proxy` in `server/src/app.ts` too.
 
 **Emails**
-- Store emails are only saved as files in `server/.outbox/`; nothing is sent. Real sending, and emails when an order moves or a request is answered, are Phase 5 and need the client's sender email.
+- Store emails are only saved as files in `server/.outbox/`; nothing is sent. Real sending needs the client's sender email.
+
+**Phase 5 (shipping and messages)**
+- Part 1, order emails, the message log and "Track my order", is built. Shiprocket and WhatsApp are not: they need the client's accounts. The client hasn't confirmed the "Track my order" page yet.
